@@ -5,6 +5,9 @@ const SUITS: PackedStringArray = ["clubs", "diamonds", "hearts", "spades"]
 const RANKS: PackedStringArray = [
 	"A", "02", "03", "04", "05", "06", "07", "08", "09", "10", "J", "Q", "K"
 ]
+const NAMES: PackedStringArray = [
+	"ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"
+]
 const UNKNOWN := -1
 
 ## From 0 to 51, or [constant UNKNOWN].

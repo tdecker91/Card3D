@@ -6,6 +6,7 @@ extends Node3D
 
 const PlayingCard := preload("res://demo/playing_card.gd")
 const FoundationRules := preload("res://games/solitaire/foundation_rules.gd")
+const WinAnimation := preload("res://games/solitaire/win_animation.gd")
 
 var _history: Array[Dictionary] = []
 
@@ -25,6 +26,7 @@ var _history: Array[Dictionary] = []
 	$Table/Column7,
 ]
 @onready var camera: Camera3D = $Camera3D
+@onready var win_animation: WinAnimation = $WinAnimation
 @onready var status: Label = %Status
 
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 	table.cards_moved.connect(_on_cards_moved)
 	%NewGame.pressed.connect(deal)
 	%Undo.pressed.connect(undo)
+	%Win.pressed.connect(win)
 	%View.toggled.connect(_set_table_view)
 	deal()
 
@@ -43,6 +46,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func deal() -> void:
+	win_animation.stop()
+	table.cancel_drag()
 	for zone: CardZone3D in [stock, waste] + foundations + columns:
 		zone.clear()
 	_history.clear()
@@ -85,6 +90,7 @@ func draw_card() -> void:
 func undo() -> void:
 	if _history.is_empty() or table.is_dragging():
 		return
+	win_animation.stop()
 	var last: Dictionary = _history.pop_back()
 	if last.revealed:
 		last.revealed.face_up = false
@@ -92,6 +98,28 @@ func undo() -> void:
 		card.face_up = last.was_face_up
 	last.from.add_cards(last.cards, last.index)
 	_update_status()
+
+
+## Cheats, to show the ending: every card goes to its foundation.
+func win() -> void:
+	if is_won():
+		win_animation.play(foundations)
+		return
+	table.cancel_drag()
+	var by_suit: Array[Array] = [[], [], [], []]
+	for zone: CardZone3D in [stock, waste] + foundations + columns:
+		for card: PlayingCard in zone.cards:
+			by_suit[card.suit].append(card)
+	for suit in 4:
+		var cards: Array[CardNode3D] = []
+		cards.assign(by_suit[suit])
+		cards.sort_custom(func(a: PlayingCard, b: PlayingCard): return a.rank < b.rank)
+		for card in cards:
+			card.face_up = true
+		foundations[suit].add_cards(cards, -1, 0.04)
+	_history.clear()
+	_update_status()
+	_celebrate()
 
 
 func is_won() -> bool:
@@ -102,6 +130,7 @@ func _on_cards_moved(move: CardMove) -> void:
 	_remember(move.cards, move.from_zone, move.from_indices[0], true)
 	_reveal(move.from_zone)
 	_update_status()
+	_celebrate()
 
 
 ## A click sends a card up if it fits anywhere.
@@ -116,6 +145,7 @@ func _send_to_foundation(card: PlayingCard) -> void:
 			foundation.add_card(card)
 			_reveal(from)
 			_update_status()
+			_celebrate()
 			return
 
 
@@ -144,6 +174,15 @@ func _remember(cards: Array[CardNode3D], from: CardZone3D, index: int, was_face_
 func _update_status() -> void:
 	status.text = "You won!" if is_won() else "Moves: %d" % _history.size()
 	%Undo.disabled = _history.is_empty()
+
+
+## Waits for the last card to land first.
+func _celebrate() -> void:
+	if not is_won():
+		return
+	await get_tree().create_timer(0.9).timeout
+	if is_won() and not win_animation.is_playing:
+		win_animation.play(foundations)
 
 
 func _set_table_view(is_table_view: bool) -> void:

@@ -11,6 +11,9 @@
 [ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_cascade_layout.gd" id="9"]
 [ext_resource type="Script" path="res://games/menu_button.gd" id="10"]
 
+[ext_resource type="Script" path="res://demo/tuning_panel.gd" id="11"]
+[ext_resource type="Script" path="res://demo/orbit_camera.gd" id="12"]
+
 [sub_resource type="Environment" id="environment"]
 background_mode = 1
 background_color = Color(0.09, 0.2, 0.15, 1)
@@ -24,7 +27,7 @@ roughness = 1.0
 
 [sub_resource type="PlaneMesh" id="table"]
 material = SubResource("felt")
-size = Vector2(60, 40)
+size = Vector2(120, 120)
 
 [sub_resource type="StandardMaterial3D" id="slot_colour"]
 albedo_color = Color(0.11, 0.26, 0.19, 1)
@@ -56,6 +59,9 @@ allow_drop = false
 script = ExtResource("4")
 capacity = 5
 
+[sub_resource type="Resource" id="hand_rules"]
+script = ExtResource("4")
+
 [sub_resource type="Resource" id="column_rules"]
 script = ExtResource("5")
 allow_insert = false
@@ -67,6 +73,7 @@ script = ExtResource("1")
 position = Vector3(0, 18, 14)
 rotation = Vector3(-0.96, 0, 0)
 fov = 50.0
+script = ExtResource("12")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-1.2, 0.5, 0)
@@ -81,11 +88,11 @@ position = Vector3(0, -0.02, 0)
 mesh = SubResource("table")
 
 [node name="DeckSlot" type="MeshInstance3D" parent="."]
-position = Vector3(-9, -0.01, -4)
+position = Vector3(-8.2, -0.01, -3.4)
 mesh = SubResource("slot")
 
 [node name="DiscardSlot" type="MeshInstance3D" parent="."]
-position = Vector3(-9, -0.01, 1)
+position = Vector3(-8.2, -0.01, 0.6)
 mesh = SubResource("slot")
 
 [node name="RowSlot" type="MeshInstance3D" parent="."]
@@ -101,16 +108,17 @@ position = Vector3(0, 3.5, 8.2)
 rotation = Vector3(-0.8, 0, 0)
 script = ExtResource("3")
 layout = SubResource("fan")
+rules = SubResource("hand_rules")
 
 [node name="Deck" type="Node3D" parent="Table"]
-position = Vector3(-9, 0, -4)
+position = Vector3(-8.2, 0, -3.4)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
 layout = SubResource("pile")
 rules = SubResource("deck_rules")
 
 [node name="Discard" type="Node3D" parent="Table"]
-position = Vector3(-9, 0, 1)
+position = Vector3(-8.2, 0, 0.6)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
 layout = SubResource("pile")
@@ -124,14 +132,14 @@ rules = SubResource("row_rules")
 drop_size = Vector2(12.5, 4.3)
 
 [node name="Column1" type="Node3D" parent="Table"]
-position = Vector3(8, 0, -4)
+position = Vector3(8.2, 0, -3.4)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
 layout = SubResource("cascade")
 rules = SubResource("column_rules")
 
 [node name="Column2" type="Node3D" parent="Table"]
-position = Vector3(12, 0, -4)
+position = Vector3(11.1, 0, -3.4)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
 layout = SubResource("cascade")
@@ -139,37 +147,102 @@ rules = SubResource("column_rules")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="Panel" type="PanelContainer" parent="UI"]
-offset_left = 12.0
-offset_top = 12.0
-offset_right = 212.0
-offset_bottom = 60.0
-
-[node name="Settings" type="VBoxContainer" parent="UI/Panel"]
+[node name="ShowPanel" type="CheckButton" parent="UI"]
 unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -130.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 39.0
+grow_horizontal = 0
+focus_mode = 0
+button_pressed = true
+text = "Settings"
+
+[node name="Panel" type="PanelContainer" parent="UI"]
+unique_name_in_owner = true
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 298.0
+offset_bottom = -8.0
+script = ExtResource("11")
+
+[node name="Box" type="VBoxContainer" parent="UI/Panel"]
 layout_mode = 2
 
-[node name="Status" type="Label" parent="UI/Panel/Settings"]
+[node name="Status" type="Label" parent="UI/Panel/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Drag cards anywhere"
 
-[node name="Deal" type="Button" parent="UI/Panel/Settings"]
+[node name="Actions" type="GridContainer" parent="UI/Panel/Box"]
+layout_mode = 2
+columns = 2
+
+[node name="Deal" type="Button" parent="UI/Panel/Box/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Deal 5 (or click the deck)"
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Deal"
 
-[node name="Sort" type="Button" parent="UI/Panel/Settings"]
+[node name="Sort" type="Button" parent="UI/Panel/Box/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Sort hand"
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Sort hands"
 
-[node name="Gather" type="Button" parent="UI/Panel/Settings"]
+[node name="Gather" type="Button" parent="UI/Panel/Box/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Gather and shuffle"
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Gather cards"
 
-[node name="Menu" type="Button" parent="UI/Panel/Settings"]
+[node name="Stir" type="Button" parent="UI/Panel/Box/Actions"]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Stir"
+tooltip_text = "Moves cards about at random, to watch the motion"
+
+[node name="Scroll" type="ScrollContainer" parent="UI/Panel/Box"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Sections" type="VBoxContainer" parent="UI/Panel/Box/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Bottom" type="HBoxContainer" parent="UI/Panel/Box"]
+layout_mode = 2
+
+[node name="Reset" type="Button" parent="UI/Panel/Box/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Reset"
+
+[node name="Copy" type="Button" parent="UI/Panel/Box/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Copy changes"
+
+[node name="Menu" type="Button" parent="UI/Panel/Box/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
 text = "Menu"
 script = ExtResource("10")
