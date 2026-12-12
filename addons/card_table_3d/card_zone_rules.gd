@@ -14,8 +14,8 @@ extends Resource
 @export var allow_drop := true
 ## The player may change the order of the cards.
 @export var allow_reorder := true
-## The player may drop cards in between the others. If not, dropped cards always go on the end, as in
-## a solitaire column.
+## The player may drop cards in between the others. If not, dropped cards always go on the end, as
+## in a solitaire column.
 @export var allow_insert := true
 ## Most cards the player can fill the zone to. 0 means no limit.
 @export_range(0, 100, 1, "or_greater") var capacity := 0

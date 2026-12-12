@@ -1,9 +1,9 @@
 extends CardZoneRules
-## Creatures on the board can be dragged when they are ready to attack.
+## The player may only drag cards that are ready: affordable in the hand, rested on the board.
 
 const CreatureCard := preload("res://games/battle/creature_card.gd")
 
 
 func can_drag(card: CardNode3D, _zone: CardZone3D) -> bool:
 	var creature: CreatureCard = card
-	return creature.can_attack
+	return creature.is_ready

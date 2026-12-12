@@ -1,38 +1,46 @@
 extends Node3D
 ## A small creature battle, seen straight from above like Hearthstone.
 ##
-## Each turn you may play one creature from your hand. From the next turn on, drag it onto the enemy
-## to attack. Then the enemy hits your first creature, or you if there is none.
+## Spend energy to play cards. Drag a rested creature or a spell onto an enemy to attack. The text
+## above the ghost says what it will do when you end your turn.
+
+enum Plan { STRIKE, WAIL, SUMMON }
 
 const CreatureCard := preload("res://games/battle/creature_card.gd")
-## Attack and health.
-const CREATURES: Dictionary[String, Vector2i] = {
-	"owl": Vector2i(1, 5),
-	"spider": Vector2i(2, 4),
-	"devil": Vector2i(4, 2),
-	"dragon": Vector2i(3, 4),
-}
+const Cards := preload("res://games/battle/cards.gd")
+const MAX_ENERGY := 8
+const PLAYER_HEALTH := 20
 
-## The ghost gets stronger every other turn, so do not wait too long.
-const GHOST := Vector2i(3, 33)
-
+## Seconds between the enemies' actions. 0 does everything at once.
+var pause := 0.55
 var turn := 0
+var energy := 0
 var player_health := 0
-var enemy: CreatureCard
+var ghost: CreatureCard
+var plan := Plan.STRIKE
 var is_over := false
+var is_enemy_turn := false
 
 @onready var table: CardTable3D = $Table
 @onready var hand: CardZone3D = $Table/Hand
 @onready var deck: CardZone3D = $Table/Deck
-@onready var board: CardZone3D = $Table/Board
-@onready var enemy_zone: CardZone3D = $Table/Enemy
-@onready var status: Label = %Status
+@onready var lane: CardZone3D = $Table/Lane
+@onready var ghost_zone: CardZone3D = $Table/Ghost
+@onready var spots: Array[CardZone3D] = [$Table/Wisp1, $Table/Wisp2, $Table/Wisp3, $Table/Wisp4]
+@onready var lane_light: MeshInstance3D = $Table/Lane/Light
+@onready var plan_label: Label3D = $Table/Ghost/Plan
+@onready var health_label: Label = %Health
+@onready var energy_label: Label = %Energy
+@onready var message: Label = %Message
+@onready var flash: ColorRect = %Flash
 
 
 func _ready() -> void:
 	table.cards_moved.connect(_on_cards_moved)
+	table.drag_started.connect(_on_drag_started)
+	table.drag_ended.connect(func(_cards): _update())
 	hand.cards_added.connect(_on_hand_cards_added)
-	board.cards_added.connect(_on_board_cards_added)
+	lane.cards_added.connect(_on_lane_cards_added)
 	%EndTurn.pressed.connect(end_turn)
 	%NewGame.pressed.connect(start)
 	start()
@@ -45,21 +53,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func start() -> void:
 	table.cancel_drag()
-	for zone: CardZone3D in [hand, deck, board, enemy_zone]:
+	for zone: CardZone3D in [hand, deck, lane, ghost_zone] + spots:
 		zone.clear()
-	turn = 1
-	player_health = 10
+	turn = 0
+	player_health = PLAYER_HEALTH
 	is_over = false
-
-	enemy = CreatureCard.new("ghost", GHOST.x, GHOST.y)
-	enemy.hover_lift = Vector3.ZERO
-	enemy.hover_scale = 1.0
-	enemy_zone.add_card(enemy)
+	is_enemy_turn = false
+	ghost = _add_enemy("ghost", ghost_zone)
+	_add_enemy("wisp", spots[1])
 
 	var cards: Array[CardNode3D] = []
-	for creature in CREATURES:
-		for i in 3:
-			var card := CreatureCard.new(creature, CREATURES[creature].x, CREATURES[creature].y)
+	for kind in Cards.ALL:
+		for i: int in Cards.ALL[kind].count:
+			var card := CreatureCard.new(kind)
 			card.face_up = false
 			cards.append(card)
 	cards.shuffle()
@@ -68,24 +74,162 @@ func start() -> void:
 	_begin_turn()
 
 
+func get_enemies() -> Array[CreatureCard]:
+	var enemies: Array[CreatureCard] = []
+	for zone: CardZone3D in spots + [ghost_zone]:
+		for card in zone.cards:
+			enemies.append(card)
+	return enemies
+
+
 func end_turn() -> void:
-	if is_over:
+	if is_over or is_enemy_turn:
 		return
 	table.cancel_drag()
-	_enemy_attacks()
-	turn += 1
-	enemy.attack = GHOST.x + turn / 2
+	is_enemy_turn = true
+	_update()
+
+	for enemy in get_enemies():
+		if enemy.poison > 0:
+			_damage(enemy, enemy.poison, CreatureCard.GREEN)
+	for enemy in get_enemies():
+		if enemy != ghost and not is_over:
+			_enemy_hits(enemy)
+			if pause > 0.0:
+				await get_tree().create_timer(pause).timeout
+	if not is_over:
+		_carry_out_plan()
+		if pause > 0.0:
+			await get_tree().create_timer(pause).timeout
+	is_enemy_turn = false
 	_begin_turn()
 
 
 func _begin_turn() -> void:
-	if player_health <= 0:
-		is_over = true
-	board.rules.allow_drop = not is_over
+	if is_over:
+		_update()
+		return
+	turn += 1
+	energy = mini(turn + 1, MAX_ENERGY)
+	ghost.attack = Cards.ALL.ghost.attack + turn / 2
+	_choose_plan()
+	for card: CreatureCard in lane.cards:
+		card.is_ready = true
 	_draw_cards(1)
-	for card: CreatureCard in board.cards:
-		card.can_attack = not is_over
-	_update_status()
+	_update()
+
+
+## Never the same thing twice, and only what is possible.
+func _choose_plan() -> void:
+	var options: Array[Plan] = [Plan.STRIKE, Plan.WAIL, Plan.SUMMON]
+	options.erase(plan)
+	if spots.all(func(zone): return not zone.cards.is_empty()):
+		options.erase(Plan.SUMMON)
+	plan = options.pick_random()
+
+
+func _carry_out_plan() -> void:
+	match plan:
+		Plan.STRIKE:
+			_enemy_hits(ghost)
+		Plan.WAIL:
+			ghost.shake()
+			_damage_player(1)
+			for card: CreatureCard in lane.cards:
+				_damage(card, 1)
+		Plan.SUMMON:
+			for zone in spots:
+				if zone.cards.is_empty():
+					_add_enemy("wisp", zone)
+					break
+
+
+## A guard takes the blow. Without one, the player does.
+func _enemy_hits(enemy: CreatureCard) -> void:
+	for card: CreatureCard in lane.cards:
+		if card.kind == "turtle":
+			enemy.lunge(card.global_position, pause)
+			_damage(card, enemy.attack)
+			return
+	enemy.lunge(hand.global_position, pause)
+	_damage_player(enemy.attack)
+
+
+func _on_cards_moved(move: CardMove) -> void:
+	var card: CreatureCard = move.cards[0]
+	if move.to_zone == lane and move.from_zone == hand:
+		energy -= card.cost
+		card.is_ready = false
+		_on_played(card)
+	elif move.to_zone != hand and move.to_zone != lane:
+		var target: CreatureCard = move.to_zone.cards[0]
+		if card.is_spell():
+			energy -= card.cost
+			_burst(card.global_position, Color(1.0, 0.55, 0.1))
+			move.to_zone.remove_cards([card])
+			card.queue_free()
+			_damage(target, card.attack)
+		else:
+			lane.add_cards([card], move.from_indices[0])  # it flies back by itself
+			_fight(card, target)
+	_update()
+
+
+func _on_played(card: CreatureCard) -> void:
+	match card.kind:
+		"owl":
+			_draw_cards(1)
+		"devil":
+			card.is_ready = true
+		"dragon":
+			for enemy in get_enemies():
+				_burst(enemy.global_position, Color(1.0, 0.55, 0.1))
+				_damage(enemy, 2)
+
+
+func _fight(card: CreatureCard, target: CreatureCard) -> void:
+	card.is_ready = false
+	if card.kind == "spider":
+		target.poison += 1
+		target.float_text("Poison", CreatureCard.GREEN)
+	_damage(target, card.attack)
+	if target != ghost:
+		_damage(card, target.attack)
+
+
+func _damage(card: CreatureCard, amount: int, color: Color = CreatureCard.RED) -> void:
+	if is_over:
+		return
+	card.health -= amount
+	card.float_text("-%d" % amount, color)
+	card.shake()
+	if card.health > 0:
+		return
+	_burst(card.global_position, Color(0.8, 0.85, 1.0))
+	if card == ghost:
+		is_over = true
+		return
+	card.zone.remove_cards([card])
+	card.queue_free()
+
+
+func _damage_player(amount: int) -> void:
+	player_health -= amount
+	is_over = player_health <= 0
+	var tween := flash.create_tween()
+	tween.tween_property(flash, "color:a", 0.35, 0.05)
+	tween.tween_property(flash, "color:a", 0.0, 0.35)
+	_update()
+
+
+func _add_enemy(kind: String, zone: CardZone3D) -> CreatureCard:
+	var enemy := CreatureCard.new(kind)
+	enemy.hover_lift = Vector3.ZERO
+	enemy.hover_scale = 1.0
+	zone.add_card(enemy)
+	if kind == "wisp":
+		_burst(zone.global_position, Color(0.6, 0.8, 1.0))
+	return enemy
 
 
 func _draw_cards(count: int) -> void:
@@ -96,60 +240,77 @@ func _draw_cards(count: int) -> void:
 	hand.add_cards(cards, -1, 0.12)
 
 
-func _on_cards_moved(move: CardMove) -> void:
-	if move.to_zone == enemy_zone:
-		board.add_cards(move.cards, move.from_indices[0])  # it flies back by itself
-		_attack(move.cards[0])
-	elif move.to_zone == board:
-		board.rules.allow_drop = false  # one a turn
-	_update_status()
-
-
-func _attack(creature: CreatureCard) -> void:
-	creature.can_attack = false
-	enemy.health -= creature.attack
-	enemy.show_damage(creature.attack)
-	if enemy.health <= 0:
-		is_over = true
-		board.rules.allow_drop = false
-		for card: CreatureCard in board.cards:
-			card.can_attack = false
-
-
-func _enemy_attacks() -> void:
-	if board.cards.is_empty():
-		player_health -= enemy.attack
-		return
-	var creature: CreatureCard = board.cards[0]
-	creature.health -= enemy.attack
-	creature.show_damage(enemy.attack)
-	if creature.health <= 0:
-		board.remove_cards([creature])
-		creature.queue_free()
-
-
 ## Cards in the hand grow a lot under the mouse, so that they can be read.
 func _on_hand_cards_added(move: CardMove) -> void:
 	for card in move.cards:
 		card.hover_lift = Vector3(0.0, 1.5, 0.5)
-		card.hover_scale = 1.4
+		card.hover_scale = 1.5
 
 
-func _on_board_cards_added(move: CardMove) -> void:
-	for card in move.cards:
+func _on_lane_cards_added(move: CardMove) -> void:
+	for card: CreatureCard in move.cards:
+		card.is_on_board = true
 		card.hover_lift = Vector3(0.0, 0.0, 0.2)
 		card.hover_scale = 1.08
 
 
-func _update_status() -> void:
-	%EndTurn.disabled = is_over
-	if is_over:
-		status.text = "You won!" if enemy.health <= 0 else "The ghost won"
-		return
-	var ready_count := board.cards.filter(func(card): return card.can_attack).size()
-	var lines: PackedStringArray = ["Turn %d" % turn, "Your health: %d" % player_health]
-	if board.rules.allow_drop and not hand.cards.is_empty():
-		lines.append("Play a creature")
-	if ready_count > 0:
-		lines.append("%d ready to attack" % ready_count)
-	status.text = "\n".join(lines)
+## Shows where the card may go.
+func _on_drag_started(cards: Array[CardNode3D]) -> void:
+	var card: CreatureCard = cards[0]
+	if card.is_spell() or card.is_on_board:
+		for enemy in get_enemies():
+			enemy.edge = CreatureCard.Edge.TARGET
+	else:
+		lane_light.visible = true
+
+
+func _update() -> void:
+	lane_light.visible = false
+	for enemy in get_enemies():
+		enemy.edge = CreatureCard.Edge.NONE
+	var can_act := not is_over and not is_enemy_turn
+	var has_room := lane.cards.size() < lane.rules.capacity
+	for card: CreatureCard in hand.cards:
+		card.is_ready = can_act and card.cost <= energy and (card.is_spell() or has_room)
+	if not can_act:
+		for card: CreatureCard in lane.cards:
+			card.is_ready = false
+
+	health_label.text = "Health %d" % maxi(player_health, 0)
+	energy_label.text = "Energy %d / %d" % [energy, mini(turn + 1, MAX_ENERGY)]
+	%EndTurn.disabled = not can_act
+	%NewGame.disabled = is_enemy_turn  # the enemies' actions would carry on into the new game
+	message.visible = is_over
+	message.text = "The ghost won" if player_health <= 0 else "You won!"
+	plan_label.visible = not is_over
+	match plan:
+		Plan.STRIKE:
+			plan_label.text = "Next: hits you for %d" % ghost.attack
+		Plan.WAIL:
+			plan_label.text = "Next: 1 damage to you and all your creatures"
+		Plan.SUMMON:
+			plan_label.text = "Next: calls another wisp"
+
+
+## Sparks, for hits and things that disappear.
+func _burst(at: Vector3, color: Color) -> void:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.16, 0.16)
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = color
+	mesh.material = paint
+	var sparks := CPUParticles3D.new()
+	sparks.mesh = mesh
+	sparks.amount = 28
+	sparks.lifetime = 0.7
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.direction = Vector3.BACK
+	sparks.spread = 80.0
+	sparks.gravity = Vector3(0.0, -6.0, 0.0)
+	sparks.initial_velocity_min = 3.0
+	sparks.initial_velocity_max = 7.0
+	sparks.position = to_local(at) + Vector3(0.0, 0.0, 0.5)  # before it is added, or it starts at 0
+	add_child(sparks)
+	sparks.finished.connect(sparks.queue_free)
