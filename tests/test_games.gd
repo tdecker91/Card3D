@@ -141,8 +141,7 @@ func test_solitaire_win_animation_leaves_the_game_alone() -> void:
 
 ## Every setting at its lowest, highest and first value, while cards are about.
 func test_playground_settings_never_lose_a_card() -> void:
-	var game: Playground = load("res://demo/playground.tscn").instantiate()
-	add_child(game)
+	var game := _open_playground()
 	game.panel.set_value("deal.gap", 0.0)
 	game.deal()
 	for key in game.panel.get_keys():
@@ -175,8 +174,7 @@ func test_playground_settings_never_lose_a_card() -> void:
 
 
 func test_playground_drags_from_any_seat() -> void:
-	var game: Playground = load("res://demo/playground.tscn").instantiate()
-	add_child(game)
+	var game := _open_playground()
 	game.camera.make_current()
 	camera = game.camera
 	game.panel.set_value("camera.glide_time", 0.0)
@@ -190,6 +188,12 @@ func test_playground_drags_from_any_seat() -> void:
 		var card := game.hands[seat].cards[3]
 		await drag_and_drop(over(card), on_screen(game.row.global_position))
 		check(card.zone, game.row, "dragged from seat %d" % seat)
+
+
+func _open_playground() -> Playground:
+	var game: Playground = load("res://demo/playground.tscn").instantiate()
+	add_child(game)
+	return game
 
 
 func _check_playground(game: Playground, when: String) -> void:
