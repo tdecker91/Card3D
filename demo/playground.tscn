@@ -58,6 +58,7 @@ capacity = 5
 
 [sub_resource type="Resource" id="column_rules"]
 script = ExtResource("5")
+allow_insert = false
 
 [node name="Playground" type="Node3D"]
 script = ExtResource("1")

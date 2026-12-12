@@ -30,6 +30,23 @@ func test_solitaire_column_rules() -> void:
 	check(_drag(game, game.columns[1], 0, game.columns[3]), true, "king on an empty column")
 
 
+## Found by the user: a card dropped high up on a column went in under the face-down cards.
+func test_solitaire_drops_go_on_the_end_of_a_column() -> void:
+	var game := _open_solitaire(1)
+	camera.free()
+	camera = game.camera
+	_arrange(game.columns[0], [_card(1, 12)])
+	_arrange(game.columns[6], [_card(0, 2), _card(0, 3), _card(0, 4), _card(3, 13)])
+	for i in 3:
+		game.columns[6].cards[i].face_up = false
+	await frames(2)
+
+	var queen := game.columns[0].cards[0]
+	var top_of_column := over(game.columns[6].cards[0], Vector3(0, 1.6, 0))
+	await drag_and_drop(over(queen), top_of_column)
+	check(game.columns[6].cards.back() == queen, true, "the queen is last")
+
+
 func test_solitaire_foundation_rules() -> void:
 	var game := _open_solitaire(1)
 	_arrange(game.columns[0], [_card(1, 2), _card(0, 1)])
@@ -74,6 +91,12 @@ func test_solitaire_survives_random_play_and_undo() -> void:
 						moved += 1
 						break
 		check(_count_cards(game), 52, "cards in play")
+		for column in game.columns:
+			var is_run := false
+			for card in column.cards:
+				if is_run and not card.face_up:
+					failures.append("%s has a face-down card on a face-up one" % column.name)
+				is_run = card.face_up
 		while not game._history.is_empty():
 			game.undo()
 		check(_describe(game), start, "the deal after undoing everything, seed %d" % game_seed)
@@ -134,10 +157,13 @@ func _open_battle(game_seed: int) -> Battle:
 	return game
 
 
-## Picks up a card and drops it, following the rules. Returns true if the move was allowed.
+## Picks up a card and drops it somewhere in a zone, following the rules. Returns true if the move was allowed.
 func _drag(game: Node, from: CardZone3D, index: int, to: CardZone3D) -> bool:
 	var game_table: CardTable3D = game.table
-	return game_table.pick_up(from.cards[index]) and game_table.drop_on(to)
+	if not game_table.pick_up(from.cards[index]):
+		return false
+	var room := to.cards.size() - int(to == from)
+	return game_table.drop_on(to, randi() % (room + 1))
 
 
 func _card(suit: int, rank: int) -> PlayingCard:

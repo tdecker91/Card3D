@@ -463,3 +463,19 @@ class RunRules:
 
 	func get_dragged_cards(card: CardNode3D, zone: CardZone3D) -> Array[CardNode3D]:
 		return zone.cards.slice(zone.cards.find(card))
+
+
+func test_without_insert_drops_go_on_the_end() -> void:
+	pile.rules = CardZoneRules.new()
+	pile.rules.allow_insert = false
+	pile.add_cards([new_card("X"), new_card("Y")])
+	await frames(2)
+	await drag(over(hand.cards[0]), over(pile.cards[0], Vector3(-1, 0, 0)))
+	check(shown(pile), "XY_", "the gap is at the end")
+	release(over(pile.cards[0], Vector3(-1, 0, 0)))
+	check(names(pile), "XYA", "dropped at the end")
+
+	hand.rules = pile.rules
+	table.pick_up(hand.cards[0])
+	check(table.drop_on(hand, 1), true, "from code too")
+	check(names(hand), "CDEB", "moved to the end")
