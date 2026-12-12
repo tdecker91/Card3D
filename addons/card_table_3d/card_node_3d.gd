@@ -67,23 +67,25 @@ var _hold_offset := Vector3.ZERO
 var _hold_twist := Quaternion.IDENTITY
 
 
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		set_notify_local_transform(true)  # for the warning about scale
-	_flip_amount = 0.0 if face_up else 1.0
-	if _zone:
-		_write_transform()
-
-
+# Not _ready and _process, because a game's card that has its own would replace them.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
-		update_configuration_warnings()
-
-	# Freed, or moved elsewhere by the game without asking the zone.
-	if what == NOTIFICATION_UNPARENTED and not _is_changing_parent and is_instance_valid(_zone):
-		var old_zone := _zone
-		_zone = null
-		old_zone._on_card_lost(self)
+	match what:
+		NOTIFICATION_READY:
+			if Engine.is_editor_hint():
+				set_notify_local_transform(true)  # for the warning about scale
+			_flip_amount = 0.0 if face_up else 1.0
+			if _zone:
+				_write_transform()
+		NOTIFICATION_INTERNAL_PROCESS:
+			_advance(get_process_delta_time())
+		NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+			update_configuration_warnings()
+		NOTIFICATION_UNPARENTED:
+			# Freed, or moved elsewhere by the game without asking the zone.
+			if not _is_changing_parent and is_instance_valid(_zone):
+				var old_zone := _zone
+				_zone = null
+				old_zone._on_card_lost(self)
 
 
 func _get_configuration_warnings() -> PackedStringArray:
@@ -97,10 +99,11 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return warnings
 
 
-func _process(delta: float) -> void:
+## Moves the card for one frame. Runs until it has nothing left to do.
+func _advance(delta: float) -> void:
 	if not _zone:  # the card is the game's to move
 		_flip_amount = 0.0 if face_up else 1.0
-		set_process(false)
+		set_process_internal(false)
 		return
 	if _delay > 0.0:
 		_delay -= delta
@@ -130,7 +133,7 @@ func _process(delta: float) -> void:
 		and _flip_amount == flip_goal
 		and _tilt == _tilt_goal
 	):
-		set_process(false)
+		set_process_internal(false)
 
 
 ## Finishes all movement at once.
@@ -260,7 +263,7 @@ func _set_held(value: bool) -> void:
 
 
 func _wake() -> void:
-	set_process(true)
+	set_process_internal(true)
 
 
 ## Returns true while the card still has some way to go.

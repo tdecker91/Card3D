@@ -130,7 +130,7 @@ func test_settled_once_per_trip() -> void:
 	pile.add_card(a)
 	await settle()
 	check(count[0], 1, "settled")
-	check(a.is_processing(), false, "asleep")
+	check(a.is_processing_internal(), false, "asleep")
 	pile.settle_time = 0.0
 	pile.layout = CardPileLayout.new()
 	hand.add_card(a)
@@ -193,3 +193,42 @@ func test_spring_is_the_same_at_any_frame_rate() -> void:
 				ends.append(spring.value)
 		check(highest > 1.06 and highest < 1.085, true, "overshoot at %d fps, %f" % [fps, highest])
 	check_near(ends[0], ends[2], 0.001, "same place after a quarter of a second")
+
+
+## Godot calls only the last _ready and _process in a chain of scripts, so ours must not be there.
+func test_games_can_have_their_own_ready_and_process() -> void:
+	var script := GDScript.new()
+	script.source_code = """extends CardNode3D
+var count := 0
+func _ready(): pass
+func _process(_delta): count += 1
+"""
+	script.reload()
+	var card: CardNode3D = script.new()
+	card.face_up = false
+	card.position = Vector3(9, 0, 0)
+	pile.add_card(card)
+	check(card._flip_amount, 1.0, "starts face down")
+	await settle()
+	check_near(card.position, Vector3.ZERO, 0.01, "arrived")
+	check(card.is_processing_internal(), false, "asleep")
+	var count: int = card.count
+	await frames(2)
+	check(card.count > count, true, "the game's _process still runs")
+
+
+func test_a_table_can_have_its_own_ready_and_process() -> void:
+	var script := GDScript.new()
+	script.source_code = "extends CardTable3D\nfunc _ready(): pass\nfunc _process(_delta): pass\n"
+	script.reload()
+	var zone := new_zone("Other", Vector3.ZERO)
+	zone.add_card(new_card("X"))
+	table.queue_free()
+	await frames(1)
+	table = script.new()
+	table.add_child(zone)
+	add_child(table)
+	await frames(2)
+	move_mouse(over(zone.cards[0]))
+	await frames(3)
+	check(zone.cards[0]._is_hovered, true, "hover")
