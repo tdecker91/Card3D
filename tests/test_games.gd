@@ -1,7 +1,6 @@
 extends "res://tests/test_case.gd"
 ## Plays the example games through the library, the way a player would.
 
-const CardTable := preload("res://games/card_table/card_table.gd")
 const Solitaire := preload("res://games/solitaire/solitaire.gd")
 const Battle := preload("res://games/battle/battle.gd")
 const Online := preload("res://games/online/online.gd")
@@ -12,38 +11,29 @@ const CreatureCard := preload("res://games/battle/creature_card.gd")
 
 
 func test_card_table_draws_plays_and_takes_back() -> void:
-	var game: CardTable = load("res://games/card_table/card_table.tscn").instantiate()
-	add_child(game)
-	camera = game.get_node("Camera3D")
-	camera.make_current()
+	var game := _open_playground()
+	game.camera.make_current()
+	camera = game.camera
+	game.gather()
 	await settle()
 	for i in 3:
 		click(on_screen(game.deck.global_position))
 	await settle()
-	check(game.hand.cards.size(), 3, "a click on the deck draws")
-	check(game.hand.cards.all(func(card): return card.face_up), true, "face up")
-
-	var card := game.hand.cards[0]
+	check(game.hands[0].cards.size(), 3, "a click on the deck draws")
+	var card := game.hands[0].cards[0]
+	check(card.face_up, true, "face up")
 	click(over(card))
-	check(card.zone, game.played, "a click plays a card")
+	check(card.zone, game.row, "a click plays a card")
 	await settle()
 	click(over(card))
-	check(card.zone, game.hand, "another click takes it back")
+	check(card.zone, game.hands[0], "another click takes it back")
 	await settle()
-	await drag_and_drop(over(card), on_screen(game.played.global_position))
-	check(card.zone, game.played, "dragging works too")
-
-	for i in 4:
-		game.change_layouts()
-	check(game.hand.layout is CardFanLayout, true, "back to a fan")
-	for i in 60:
-		game.draw_card()
-		game.play_random_card()
-	check(game.deck.cards.size(), 0, "the deck runs out")
-	check(game.hand.cards.size() + game.played.cards.size(), 52, "nothing is lost")
-	game.gather()
-	check(game.deck.cards.size(), 52, "all back")
-	check(game.deck.cards.any(func(any_card): return any_card.face_up), false, "face down")
+	await drag_and_drop(over(card), on_screen(game.discard.global_position))
+	check(card.zone, game.hands[0], "the discard pile is not there yet")
+	game.panel.set_value("table.discard", true)
+	await settle()
+	await drag_and_drop(over(card), on_screen(game.discard.global_position))
+	check(card.zone, game.discard, "now it is")
 
 
 func test_solitaire_deals_the_right_columns() -> void:
@@ -206,7 +196,7 @@ func test_playground_settings_never_lose_a_card() -> void:
 	game.panel.reset()
 	check(game.panel.describe_changes(), "", "nothing differs after a reset")
 	game.gather()
-	check(game.deck.cards.size(), 46, "all but the columns are in the deck")
+	check(game.deck.cards.size(), 52, "everything is in the deck")
 
 
 func test_playground_drags_from_any_seat() -> void:
@@ -322,11 +312,11 @@ func test_battle_is_easy_to_win_but_can_be_lost() -> void:
 	check(idle.player_health <= 0, true, "doing nothing loses")
 
 
-## Whole games against the pretend server, in both modes. The table must always agree with it.
+## Whole games against the pretend server. The table must always agree with it.
 func test_online_games_stay_in_step_with_the_server() -> void:
 	var refused := {"count": 0}
 	for game_seed in 20:
-		var game := _open_online(game_seed, game_seed % 2 == 0)
+		var game := _open_online(game_seed)
 		game.server.refuse_chance = 0.3
 		game.server.received.connect(func(message): refused.count += int(message.type == "refused"))
 		var moves := 0
@@ -347,27 +337,25 @@ func test_online_games_stay_in_step_with_the_server() -> void:
 		failures.append("only %d moves were refused, so this tested little" % refused.count)
 
 
-func test_online_ask_first_waits_and_act_first_does_not() -> void:
-	for ask_first: bool in [true, false]:
-		var game := _open_online(3, ask_first)
-		game.server.delay = 0.2
-		game.server.thinking_time = 5.0
-		for refuse: bool in [true, false]:
-			game.server.refuse_chance = 1.0 if refuse else 0.0
-			var fitting := game.hand.cards.filter(
-				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
-			)
-			var size_before := game.hand.cards.size()
-			game.table.pick_up(fitting[0])
-			game.table.drop_on(game.discard)
-			var done := 0 if ask_first else 1
-			check(game.hand.cards.size(), size_before - done, "hand before the answer")
-			check(fitting[0].is_asking, true, "shown as waiting")
-			await get_tree().create_timer(0.35).timeout
-			check(game.hand.cards.size(), size_before - int(not refuse), "hand after the answer")
-			check(fitting[0].is_asking, false, "no longer waiting")
-			_check_online(game)
-		game.free()
+func test_online_moves_wait_for_the_server() -> void:
+	var game := _open_online(3)
+	game.server.delay = 0.2
+	game.server.thinking_time = 5.0
+	for refuse: bool in [true, false]:
+		game.server.refuse_chance = 1.0 if refuse else 0.0
+		var fitting := game.hand.cards.filter(
+			func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+		)
+		var size_before := game.hand.cards.size()
+		game.table.pick_up(fitting[0])
+		game.table.drop_on(game.discard)
+		check(game.hand.cards.size(), size_before, "hand before the answer")
+		check(fitting[0].is_asking, true, "shown as waiting")
+		await get_tree().create_timer(0.35).timeout
+		check(game.hand.cards.size(), size_before - int(not refuse), "hand after the answer")
+		check(fitting[0].is_asking, false, "no longer waiting")
+		_check_online(game)
+	game.free()
 
 
 func _check_online(game: Online) -> void:
@@ -383,11 +371,10 @@ func _check_online(game: Online) -> void:
 		check(card.id, -1, "cards I may not know")
 
 
-func _open_online(game_seed: int, ask_first: bool) -> Online:
+func _open_online(game_seed: int) -> Online:
 	seed(game_seed)
 	var game: Online = load("res://games/online/online.tscn").instantiate()
 	game.get_node("%Delay").value = 0.0
-	game.get_node("%AskFirst").button_pressed = ask_first
 	game.get_node("PretendServer").thinking_time = 0.0
 	add_child(game)
 	return game

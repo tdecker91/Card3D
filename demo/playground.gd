@@ -1,6 +1,8 @@
 extends Node3D
-## A place to try how the cards feel. Every setting here is one of the library's own, or the camera,
-## and changes while you play. "Copy changes" puts your values on the clipboard for use in a game.
+## A deck, a hand and a row on the table: click or drag cards to play them and take them back.
+##
+## Turn on "Settings" to add players, piles and columns, and to tune how everything feels while you
+## play. "Copy changes" puts your values on the clipboard for use in a game.
 
 const PlayingCard := preload("res://demo/playing_card.gd")
 const TuningPanel := preload("res://demo/tuning_panel.gd")
@@ -66,7 +68,7 @@ func _ready() -> void:
 	%Reset.pressed.connect(panel.reset)
 	%Copy.pressed.connect(_copy_changes)
 	%ShowPanel.toggled.connect(_show_panel)
-	_show_panel(true)
+	_show_panel(false)
 	camera.turned.connect(_turn_camera)
 	camera.zoomed.connect(
 		func(by): panel.set_value("camera.distance", panel.get_value("camera.distance") + by)
@@ -119,7 +121,7 @@ func sort_hands() -> void:
 		hand.set_order(cards)
 
 
-## Puts everything but the columns back in the deck, shuffled.
+## Puts everything but the solitaire columns back in the deck, shuffled.
 func gather() -> void:
 	_start_work()
 	for zone: CardZone3D in hands + [row, discard]:
@@ -138,7 +140,9 @@ func stir() -> void:
 			return
 		if table.is_dragging():
 			continue
-		var places: Array[CardZone3D] = [row, discard]
+		var places: Array[CardZone3D] = [row]
+		if discard.visible:
+			places.append(discard)
 		places.append_array(hands)
 		var filled := places.filter(func(zone): return not zone.cards.is_empty())
 		if filled.is_empty():
@@ -174,28 +178,53 @@ func _return_to_deck(zone: CardZone3D) -> void:
 
 
 func _add_cards() -> void:
-	# Two columns with a move to make: the black jack and what is on it go on the red queen
-	var taken := {}
-	for column: Array in [[0, 3, 13], [0, 2, 12], [0, 3, 11], [0, 2, 10], [1, 0, 13], [1, 1, 12]]:
-		columns[column[0]].add_card(_make_card(column[1], column[2]))
-		taken[Vector2i(column[1], column[2])] = true
-
-	var cards: Array[CardNode3D] = []
 	for suit in 4:
 		for rank in range(1, 14):
-			if not taken.has(Vector2i(suit, rank)):
-				var card := _make_card(suit, rank)
-				card.face_up = false
-				cards.append(card)
+			var card := _make_card(suit, rank)
+			card.face_up = false
+	var cards := all_cards.duplicate()
 	cards.shuffle()
 	deck.add_cards(cards)
 
 
 func _make_card(suit: int, rank: int) -> CardNode3D:
 	var card := PlayingCard.new(suit, rank)
-	card.clicked.connect(func(_card): _say("Clicked " + card.name))
+	card.clicked.connect(_on_card_clicked)
 	all_cards.append(card)
 	return card
+
+
+## A click plays a card from a hand, or takes it back from the table.
+func _on_card_clicked(card: CardNode3D) -> void:
+	if hands.has(card.zone):
+		if row.rules.capacity > 0 and row.cards.size() >= row.rules.capacity:
+			_say("The row is full")
+		else:
+			row.add_card(card)
+	elif card.zone == row or card.zone == discard:
+		hands[seat].add_card(card)
+
+
+func _show_discard(value: bool) -> void:
+	if not value:
+		_return_to_deck(discard)
+	discard.visible = value
+	$DiscardSlot.visible = value
+
+
+func _show_columns(value: bool) -> void:
+	_start_work()
+	for column in columns:
+		column.visible = value
+		if not value:
+			_return_to_deck(column)
+	if not value:
+		return
+	# There is a move to make: the black jack and what is on it go on the red queen
+	for place: Array in [[0, 3, 13], [0, 2, 12], [0, 3, 11], [0, 2, 10], [1, 0, 13], [1, 1, 12]]:
+		var card := all_cards[place[1] * 13 + place[2] - 1]
+		card.face_up = true
+		columns[place[0]].add_card(card)
 
 
 func _add_settings() -> void:
@@ -211,7 +240,9 @@ func _add_settings() -> void:
 
 
 func _add_player_settings() -> void:
-	var box := panel.add_section("Players", true)
+	var box := panel.add_section("Players and piles", true)
+	panel.add_switch(box, "table.discard", "Discard pile", false, _show_discard)
+	panel.add_switch(box, "table.columns", "Solitaire columns", false, _show_columns)
 	panel.add_slider(
 		box, "players.count", "Players", Vector3(1, MAX_PLAYERS, 1), 1, _set_player_count
 	)
@@ -405,7 +436,11 @@ func _get_zones() -> Array[CardZone3D]:
 
 
 func _show_panel(value: bool) -> void:
-	panel.visible = value
+	%Scroll.visible = value
+	%Bottom.visible = value
+	# As tall as the window, or only as tall as the buttons
+	panel.anchor_bottom = 1.0 if value else 0.0
+	panel.offset_bottom = -panel.offset_top if value else panel.offset_top
 	camera.covered_width = panel.get_rect().end.x if value else 0.0
 
 
