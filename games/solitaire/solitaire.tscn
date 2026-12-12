@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://addons/card_table_3d/card_table_3d.gd" id="9"]
 [ext_resource type="Script" path="res://games/menu_button.gd" id="10"]
 
+[ext_resource type="Script" path="res://games/solitaire/win_animation.gd" id="11"]
+
 [sub_resource type="Environment" id="environment"]
 background_mode = 1
 background_color = Color(0.08, 0.16, 0.13, 1)
@@ -62,6 +64,7 @@ script = ExtResource("1")
 [node name="Camera3D" type="Camera3D" parent="."]
 position = Vector3(0, -1.3, 21.5)
 fov = 50.0
+near = 1.0
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.5, 0.35, 0)
@@ -241,6 +244,9 @@ preview_count = 7
 position = Vector3(0, 0, -0.03)
 mesh = SubResource("marker")
 
+[node name="WinAnimation" type="Node3D" parent="."]
+script = ExtResource("11")
+
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="Panel" type="PanelContainer" parent="UI"]
@@ -274,6 +280,12 @@ layout_mode = 2
 focus_mode = 0
 text = "Table view"
 toggle_mode = true
+
+[node name="Win" type="Button" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Show the win"
 
 [node name="Menu" type="Button" parent="UI/Panel/Controls"]
 layout_mode = 2

@@ -3,6 +3,8 @@ extends "res://tests/test_case.gd"
 
 const Solitaire := preload("res://games/solitaire/solitaire.gd")
 const Battle := preload("res://games/battle/battle.gd")
+const Online := preload("res://games/online/online.gd")
+const Playground := preload("res://demo/playground.gd")
 const PlayingCard := preload("res://demo/playing_card.gd")
 const Cards := preload("res://games/battle/cards.gd")
 const CreatureCard := preload("res://games/battle/creature_card.gd")
@@ -107,6 +109,102 @@ func test_solitaire_survives_random_play_and_undo() -> void:
 		failures.append("only %d moves were legal, so this tested little" % moved)
 
 
+func test_solitaire_win_animation_leaves_the_game_alone() -> void:
+	var game := _open_solitaire(1)
+	game.win()
+	check(game.is_won(), true, "won")
+	for foundation in game.foundations:
+		check(foundation.cards.map(func(card): return card.rank), range(1, 14), "ace to king")
+	var animation := game.win_animation
+	animation.play(game.foundations)
+	for i in 60:
+		animation._advance()
+	check(game.foundations.any(func(zone): return not zone.cards[-1].visible), true, "taking off")
+	animation.stop()
+	check(game.foundations.all(func(zone): return zone.cards[-1].visible), true, "all back")
+
+	animation.play(game.foundations)
+	var steps := 0
+	while animation.is_playing and steps < 10000:
+		steps += 1
+		animation._advance()
+	check(animation.is_playing, false, "the animation ends")
+	check(animation._hidden.size(), 52, "every card flew")
+	game.deal()
+	check(game.is_won(), false, "a new game")
+	check(
+		animation.get_children().all(func(trail): return trail.is_queued_for_deletion()),
+		true,
+		"clean"
+	)
+
+
+## Every setting at its lowest, highest and first value, while cards are about.
+func test_playground_settings_never_lose_a_card() -> void:
+	var game := _open_playground()
+	game.panel.set_value("deal.gap", 0.0)
+	game.deal()
+	for key in game.panel.get_keys():
+		var first: Variant = game.panel.get_value(key)
+		var others: Array = []
+		if first is bool:
+			others = [not first]
+		elif key.ends_with(".shape"):
+			others = [0, 1, 2, 3]
+		elif key != "time.speed":
+			others = [-1000.0, 1000.0] if key != "players.seat" else [0]
+		for value: Variant in others + [first]:
+			game.panel.set_value(key, value)
+			game.deal()
+			await frames(1)
+			_check_playground(game, key)
+		check(game.panel.get_value(key), first, key + " is back")
+	game.panel.set_value("deal.gap", 0.0)
+	for players in [4, 2, 6, 1]:
+		game.panel.set_value("players.count", players)
+		game.panel.set_value("players.seat", players - 1)
+		game.deal()
+		check(game.hands.size(), players, "hands")
+		check(game.seat, players - 1, "seat")
+		_check_playground(game, "%d players" % players)
+	game.panel.reset()
+	check(game.panel.describe_changes(), "", "nothing differs after a reset")
+	game.gather()
+	check(game.deck.cards.size(), 46, "all but the columns are in the deck")
+
+
+func test_playground_drags_from_any_seat() -> void:
+	var game := _open_playground()
+	game.camera.make_current()
+	camera = game.camera
+	game.panel.set_value("camera.glide_time", 0.0)
+	game.panel.set_value("deal.gap", 0.0)
+	game.panel.set_value("players.count", 4)
+	game.gather()
+	game.deal()
+	for seat in 4:
+		game.panel.set_value("players.seat", seat)
+		await settle()
+		var card := game.hands[seat].cards[3]
+		await drag_and_drop(over(card), on_screen(game.row.global_position))
+		check(card.zone, game.row, "dragged from seat %d" % seat)
+
+
+func _open_playground() -> Playground:
+	var game: Playground = load("res://demo/playground.tscn").instantiate()
+	add_child(game)
+	return game
+
+
+func _check_playground(game: Playground, when: String) -> void:
+	var count := 0
+	for zone in game._get_zones():
+		count += zone.cards.size()
+		for slot in zone._slots:
+			check(slot.is_finite(), true, when + ": places")
+	check(count, 52, when + ": cards")
+
+
 func test_battle_cards_cost_energy() -> void:
 	var game := _open_battle(1)
 	_arrange(game.hand, [_creature("owl"), _creature("owl"), _creature("dragon")])
@@ -186,6 +284,77 @@ func test_battle_is_easy_to_win_but_can_be_lost() -> void:
 	while not idle.is_over and idle.turn < 60:
 		idle.end_turn()
 	check(idle.player_health <= 0, true, "doing nothing loses")
+
+
+## Whole games against the pretend server, in both modes. The table must always agree with it.
+func test_online_games_stay_in_step_with_the_server() -> void:
+	var refused := {"count": 0}
+	for game_seed in 20:
+		var game := _open_online(game_seed, game_seed % 2 == 0)
+		game.server.refuse_chance = 0.3
+		game.server.received.connect(func(message): refused.count += int(message.type == "refused"))
+		var moves := 0
+		while not game.is_over and moves < 300:
+			moves += 1
+			var fitting := game.hand.cards.filter(
+				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+			)
+			if fitting.is_empty():
+				game.draw_card()
+			else:
+				check(game.table.pick_up(fitting[0]), true, "pick up")
+				game.table.drop_on(game.discard)
+			_check_online(game)
+		check(game.is_over, true, "the game ends")
+		game.free()
+	if refused.count < 20:
+		failures.append("only %d moves were refused, so this tested little" % refused.count)
+
+
+func test_online_ask_first_waits_and_act_first_does_not() -> void:
+	for ask_first: bool in [true, false]:
+		var game := _open_online(3, ask_first)
+		game.server.delay = 0.2
+		game.server.thinking_time = 5.0
+		for refuse: bool in [true, false]:
+			game.server.refuse_chance = 1.0 if refuse else 0.0
+			var fitting := game.hand.cards.filter(
+				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+			)
+			var size_before := game.hand.cards.size()
+			game.table.pick_up(fitting[0])
+			game.table.drop_on(game.discard)
+			var done := 0 if ask_first else 1
+			check(game.hand.cards.size(), size_before - done, "hand before the answer")
+			check(fitting[0].is_asking, true, "shown as waiting")
+			await get_tree().create_timer(0.35).timeout
+			check(game.hand.cards.size(), size_before - int(not refuse), "hand after the answer")
+			check(fitting[0].is_asking, false, "no longer waiting")
+			_check_online(game)
+		game.free()
+
+
+func _check_online(game: Online) -> void:
+	var mine := game.hand.cards.map(func(card): return card.id)
+	mine.sort()
+	var expected := Array(game.server.hands[0])
+	expected.sort()
+	check(mine, expected, "my hand")
+	check(game.other_hand.cards.size(), game.server.hands[1].size(), "the other hand")
+	check(game.deck.cards.size(), game.server.deck.size(), "deck")
+	check(game.discard.cards.map(func(card): return card.id), Array(game.server.discard), "discard")
+	for card in game.other_hand.cards + game.deck.cards:
+		check(card.id, -1, "cards I may not know")
+
+
+func _open_online(game_seed: int, ask_first: bool) -> Online:
+	seed(game_seed)
+	var game: Online = load("res://games/online/online.tscn").instantiate()
+	game.get_node("%Delay").value = 0.0
+	game.get_node("%AskFirst").button_pressed = ask_first
+	game.get_node("PretendServer").thinking_time = 0.0
+	add_child(game)
+	return game
 
 
 func _count_wins(has_plan: bool) -> int:

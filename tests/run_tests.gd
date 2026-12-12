@@ -22,6 +22,10 @@ func _run() -> void:
 		if not file.begins_with("test_") or not file.ends_with(".gd") or file == "test_case.gd":
 			continue
 		var script: GDScript = load(FOLDER.path_join(file))
+		if not script or not script.can_instantiate():
+			print("%s does not load, so nothing was tested" % file)
+			quit(1)
+			return
 		for method in script.get_script_method_list():
 			var test_name: String = method.name
 			if not test_name.begins_with("test_"):
