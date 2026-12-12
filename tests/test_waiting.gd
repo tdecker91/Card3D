@@ -1,17 +1,19 @@
 extends "res://tests/test_case.gd"
-## Drops that wait for an answer, for online games. See CardTable3D.confirm_moves.
+## Drops that wait for an answer, for online games. See CardTable3D.postpone_move.
 
 var requests: Array[CardMove] = []
+var is_postponing := true
 var events: PackedStringArray = []
 
 
 func set_up() -> void:
 	await super()
-	table.confirm_moves = true
 	table.move_requested.connect(
 		func(move):
-			requests.append(move)
 			events.append("requested")
+			if is_postponing:
+				requests.append(move)
+				table.postpone_move(move)
 	)
 	table.cards_moved.connect(func(_move): events.append("moved"))
 	table.drop_rejected.connect(func(_move): events.append("rejected"))
@@ -24,6 +26,11 @@ func test_a_drop_waits_where_it_was_dropped() -> void:
 	check(events, PackedStringArray(["requested", "ended"]), "events")
 	check(names(hand), "ABCDE", "nothing has changed yet")
 	check(names(pile), "", "nothing has arrived yet")
+	for i in 30:
+		await frames(1)
+		if card.global_position.z < pile.global_position.z - 0.001:
+			failures.append("sinks through the pile as it lands")
+			break
 	await settle()
 	check_near(card.global_position, pile.global_position, 0.01, "waits in the pile")
 	check(hand._slots.size(), 4, "the hand has closed the gap")
@@ -60,6 +67,19 @@ func test_an_answer_can_come_at_once() -> void:
 	await drag_and_drop(over(hand.cards[0]), on_screen(pile.global_position))
 	check(names(pile), "A", "pile")
 	check(events, PackedStringArray(["requested", "moved", "ended"]), "events")
+
+
+func test_a_move_nobody_postpones_is_made_at_once() -> void:
+	_request(hand.cards[0], pile)
+	is_postponing = false
+	_request(hand.cards[1], pile, 0)
+	check(names(hand) + "|" + names(pile), "ACDE|B", "made")
+	check(names_of(pile._view), "BA", "in front of the card that waits")
+	check(
+		events, PackedStringArray(["requested", "ended", "requested", "moved", "ended"]), "events"
+	)
+	check(table.confirm_move(requests[0]), true, "the first")
+	check(names(pile), "BA", "pile")
 
 
 func test_waiting_cards_stay_put_but_others_can_move() -> void:
@@ -99,6 +119,16 @@ func test_drops_between_waiting_cards_use_the_real_order() -> void:
 	check(names(pile), "XYB", "confirmed first")
 	table.confirm_move(requests[0])
 	check(names(pile), "XAYB", "confirmed last")
+
+
+func test_a_card_dropped_in_front_of_a_waiting_one_stays_in_front() -> void:
+	_request(hand.cards[0], pile)
+	_request(hand.cards[1], pile, 0)
+	check(names_of(pile._view), "BA", "shown")
+	check(table.confirm_move(requests[1]), true, "the second")
+	check(names_of(pile._view), "BA", "still in front")
+	check(table.confirm_move(requests[0]), true, "the first")
+	check(names(pile), "BA", "pile")
 
 
 func test_reordering_waits_too() -> void:
@@ -171,6 +201,7 @@ func test_random_moves_and_answers_keep_every_card() -> void:
 	table.add_child(third)
 	var zones: Array[CardZone3D] = [hand, pile, third]
 	for step in 1500:
+		is_postponing = step % 5 != 0
 		var zone: CardZone3D = zones.pick_random()
 		var to: CardZone3D = zones.pick_random()
 		match randi() % 6:

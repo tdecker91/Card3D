@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## The scene never changes the game by itself: it asks the server, and shows what the server says.
 ## The switch compares two ways to show your own move while the answer is on its way:
-## [br]- Ask first: the card waits on the pile, and the move is made when the server agrees.
+## [br]- Ask first: the move is postponed. The card waits on the pile until the server agrees.
 ## [br]- Act first: the move is made at once, and undone if the server refuses.
 
 const NetCard := preload("res://games/online/net_card.gd")
@@ -12,6 +12,7 @@ const PretendServer := preload("res://games/online/pretend_server.gd")
 
 var is_my_turn := false
 var is_over := false
+var is_asking_first := true
 
 var _asked: Dictionary[int, CardMove] = {}  # moves the server has not answered yet
 var _next_id := 0
@@ -30,7 +31,6 @@ var _is_drawing := false
 func _ready() -> void:
 	server.received.connect(_on_received)
 	table.move_requested.connect(_on_move_requested)
-	table.cards_moved.connect(_on_cards_moved)
 	deck.clicked.connect(func(_zone): draw_card())
 	%NewGame.pressed.connect(start)
 	%AskFirst.toggled.connect(_set_ask_first)
@@ -60,18 +60,13 @@ func draw_card() -> void:
 	server.send({"type": "draw"})
 
 
-## Ask first: nothing has changed yet, and the card waits on the pile.
+## A card was dropped. How you sort your own hand is nobody else's business.
 func _on_move_requested(move: CardMove) -> void:
-	if move.from_zone == move.to_zone:
-		table.confirm_move(move)  # how you sort your own hand is nobody else's business
-	else:
-		_ask_to_play(move)
-
-
-## Act first: the card is already on the pile.
-func _on_cards_moved(move: CardMove) -> void:
-	if move.to_zone == discard and not table.confirm_moves:
-		_ask_to_play(move)
+	if move.to_zone != discard:
+		return
+	if is_asking_first:
+		table.postpone_move(move)  # or it is made as soon as this returns
+	_ask_to_play(move)
 
 
 func _ask_to_play(move: CardMove) -> void:
@@ -173,7 +168,7 @@ func _set_my_turn(value: bool) -> void:
 
 
 func _set_ask_first(value: bool) -> void:
-	table.confirm_moves = value
+	is_asking_first = value
 	hint.text = (
 		"The card waits on the pile until the server agrees."
 		if value

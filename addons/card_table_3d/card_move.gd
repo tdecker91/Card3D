@@ -14,9 +14,11 @@ var from_indices: PackedInt32Array = []
 ## Where they are going. Null if they leave play.
 var to_zone: CardZone3D
 ## Position of the first card in [member to_zone], counted without the cards that are moving. In
-## [signal CardTable3D.move_requested], earlier requests count as if they were already made.
+## [signal CardTable3D.move_requested], moves that still wait count as if they were already made.
 var to_index: int = -1
 ## True if the player dragged the cards. False if code moved them.
 var by_player: bool = false
 
-var _cards_before: Array[CardNode3D] = []  # while waiting: what the cards were dropped behind
+# From the drop until the move is made or refused. See CardTable3D.
+var _cards_before: Array[CardNode3D] = []  # what the cards were dropped behind
+var _is_postponed := false  # the game will answer later
