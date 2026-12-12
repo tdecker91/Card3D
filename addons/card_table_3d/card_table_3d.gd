@@ -21,6 +21,10 @@ signal drag_started(cards: Array[CardNode3D])
 ## The cards are no longer held, whether they were dropped, refused or cancelled. Comes after
 ## [signal cards_moved] and [signal drop_rejected].
 signal drag_ended(cards: Array[CardNode3D])
+## The held cards are over another zone now, or over none, which is null. Also emitted for the zone
+## they come from, and with null when the drag ends. [param is_allowed] tells if the rules would let
+## them drop there.
+signal drag_target_changed(zone: CardZone3D, is_allowed: bool)
 ## The player moved cards to another zone, or to another place in the same one.
 signal cards_moved(move: CardMove)
 ## The player dropped cards on another zone, and the rules or [method reject_move] said no. The
@@ -76,6 +80,8 @@ var _target: CardZone3D  # the zone under the cursor
 var _target_index := -1
 var _is_target_allowed := false
 var _must_ask_again := false
+var _reported_target := 0  # the last one in drag_target_changed, by id, as it may be freed
+var _is_reported_allowed := false
 
 
 func _notification(what: int) -> void:
@@ -165,7 +171,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _advance(delta: float) -> void:
 	if _state == State.DRAGGING:
 		_update_target()
-		_hold_cards(delta)
+		if _state == State.DRAGGING:  # the game may have ended the drag
+			_hold_cards(delta)
 	elif _state == State.IDLE:
 		if not _saw_unhandled_motion:
 			_saw_unhandled_motion = true
@@ -214,6 +221,7 @@ func is_dragging() -> bool:
 ## Puts held cards back where they were. Does nothing if there is no drag.
 func cancel_drag() -> void:
 	var cards := _end_gesture()
+	_report_target()
 	if not cards.is_empty():
 		drag_ended.emit(cards)
 
@@ -393,6 +401,7 @@ func _drop() -> bool:
 			is_allowed = confirm_move(move)
 	elif not is_allowed and zone != source:
 		drop_rejected.emit(move)
+	_report_target()
 	drag_ended.emit(cards.filter(is_instance_valid))
 	return is_allowed
 
@@ -554,6 +563,17 @@ func _set_target(zone: CardZone3D, index: int) -> void:
 		_source._end_preview()
 		if zone:
 			zone._end_preview()
+	_report_target()
+
+
+func _report_target() -> void:
+	var id := _target.get_instance_id() if _target else 0
+	var is_allowed := _target != null and _is_target_allowed
+	if id == _reported_target and is_allowed == _is_reported_allowed:
+		return
+	_reported_target = id
+	_is_reported_allowed = is_allowed
+	drag_target_changed.emit(_target, is_allowed)
 
 
 func _is_allowed(move: CardMove) -> bool:
