@@ -2,9 +2,9 @@ class_name BattleCards
 extends Resource
 
 var database: Dictionary = {
-	"pikachu": {
-		"id": "pikachu",
-		"front_material_path": "res://addons/card_3d/examples/battle/materials/pikachu-card.tres",
+	"owl": {
+		"id": "owl",
+		"front_material_path": "res://addons/card_3d/examples/battle/materials/owl-card.tres",
 		"damage": 1
 	},
 	"devil": {
