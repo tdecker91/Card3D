@@ -12,6 +12,9 @@ extends Node3D
 ## [br][br]
 ## A drop is a request, which is granted at once unless the game wants to ask a server first: see
 ## [signal move_requested].
+## [br][br]
+## If you extend this and write your own [code]_input[/code] or [code]_unhandled_input[/code], call
+## [code]super(event)[/code] in it, or the table cannot see the pointer.
 
 ## The player picked cards up.
 signal drag_started(cards: Array[CardNode3D])
@@ -82,13 +85,13 @@ func _notification(what: int) -> void:
 			_can_hover = false
 		NOTIFICATION_WM_MOUSE_EXIT:
 			_can_hover = false
-
-
-func _ready() -> void:
-	if Engine.is_editor_hint():
-		set_process(false)
-		set_process_input(false)
-		set_process_unhandled_input(false)
+		NOTIFICATION_READY:
+			var is_game := not Engine.is_editor_hint()
+			set_process_internal(is_game)
+			set_process_input(is_game)
+			set_process_unhandled_input(is_game)
+		NOTIFICATION_INTERNAL_PROCESS:
+			_advance(get_process_delta_time())
 
 
 func _get_configuration_warnings() -> PackedStringArray:
@@ -159,7 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press_pointer(event.position, event.index)
 
 
-func _process(delta: float) -> void:
+func _advance(delta: float) -> void:
 	if _state == State.DRAGGING:
 		_update_target()
 		_hold_cards(delta)
