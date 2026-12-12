@@ -1,0 +1,39 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/menu_button.gd" id="1"]
+
+[node name="Menu" type="CenterContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="List" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="List"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Card Table 3D"
+horizontal_alignment = 1
+
+[node name="Solitaire" type="Button" parent="List"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Solitaire"
+script = ExtResource("1")
+scene = "res://games/solitaire/solitaire.tscn"
+
+[node name="Battle" type="Button" parent="List"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Creature battle"
+script = ExtResource("1")
+scene = "res://games/battle/battle.tscn"
+
+[node name="Playground" type="Button" parent="List"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Playground (tune the feel)"
+script = ExtResource("1")
+scene = "res://demo/playground.tscn"
