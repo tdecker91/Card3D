@@ -1,6 +1,6 @@
 extends Node3D
 ## A turn-based card game where a server decides. Match the suit or the rank, or draw a card.
-## Whoever has no cards left wins.
+## Whoever has no cards left wins. It is Crazy Eights without the special eights.
 ##
 ## The scene never changes the game by itself: it asks the server, and shows what the server says.
 ## The switch compares two ways to show your own move while the answer is on its way:
@@ -34,6 +34,7 @@ func _ready() -> void:
 	deck.clicked.connect(func(_zone): draw_card())
 	%NewGame.pressed.connect(start)
 	%AskFirst.toggled.connect(_set_ask_first)
+	%ShowRules.toggled.connect(func(value): %RulesText.visible = value)
 	%Delay.value_changed.connect(_set_delay)
 	%Refuse.value_changed.connect(_set_refuse_chance)
 	_set_ask_first(%AskFirst.button_pressed)
@@ -98,7 +99,7 @@ func _on_received(message: Dictionary) -> void:
 			status.text = "%s. Try again" % message.reason
 		"turn":
 			_set_my_turn(message.player == 0)
-			status.text = "Your turn" if is_my_turn else "The other player is thinking..."
+			status.text = _describe_turn()
 		"over":
 			is_over = true
 			_set_my_turn(false)
@@ -145,7 +146,7 @@ func _show_start(message: Dictionary) -> void:
 	hand.add_cards(mine, -1, 0.1)
 	other_hand.add_cards(deck.cards.slice(-message.other_count), -1, 0.1)
 	_set_my_turn(true)
-	status.text = "Your turn"
+	status.text = _describe_turn()
 
 
 func _show_draw(player: int, card_id: int) -> void:
@@ -160,6 +161,17 @@ func _show_other_play(card_id: int, index: int) -> void:
 	var card: NetCard = other_hand.cards[index]
 	card.reveal(card_id)
 	discard.add_card(card)
+
+
+## Says what can be played now.
+func _describe_turn() -> String:
+	if not is_my_turn:
+		return "The other player is thinking..."
+	var top: NetCard = discard.cards.back()
+	var suit := NetCard.SUITS[top.id / 13]
+	if hand.cards.any(func(card): return PretendServer.fits(card.id, top.id)):
+		return "Your turn: play %s or any %s, or draw" % [suit, NetCard.NAMES[top.id % 13]]
+	return "Your turn: nothing fits, so click the deck"
 
 
 func _set_my_turn(value: bool) -> void:

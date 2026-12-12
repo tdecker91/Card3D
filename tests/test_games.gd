@@ -4,6 +4,7 @@ extends "res://tests/test_case.gd"
 const Solitaire := preload("res://games/solitaire/solitaire.gd")
 const Battle := preload("res://games/battle/battle.gd")
 const Online := preload("res://games/online/online.gd")
+const Playground := preload("res://demo/playground.gd")
 const PlayingCard := preload("res://demo/playing_card.gd")
 const Cards := preload("res://games/battle/cards.gd")
 const CreatureCard := preload("res://games/battle/creature_card.gd")
@@ -106,6 +107,102 @@ func test_solitaire_survives_random_play_and_undo() -> void:
 	print("    (%d random solitaire moves)" % moved)
 	if moved < 20:
 		failures.append("only %d moves were legal, so this tested little" % moved)
+
+
+func test_solitaire_win_animation_leaves_the_game_alone() -> void:
+	var game := _open_solitaire(1)
+	game.win()
+	check(game.is_won(), true, "won")
+	for foundation in game.foundations:
+		check(foundation.cards.map(func(card): return card.rank), range(1, 14), "ace to king")
+	var animation := game.win_animation
+	animation.play(game.foundations)
+	for i in 60:
+		animation._advance()
+	check(game.foundations.any(func(zone): return not zone.cards[-1].visible), true, "taking off")
+	animation.stop()
+	check(game.foundations.all(func(zone): return zone.cards[-1].visible), true, "all back")
+
+	animation.play(game.foundations)
+	var steps := 0
+	while animation.is_playing and steps < 10000:
+		steps += 1
+		animation._advance()
+	check(animation.is_playing, false, "the animation ends")
+	check(animation._hidden.size(), 52, "every card flew")
+	game.deal()
+	check(game.is_won(), false, "a new game")
+	check(
+		animation.get_children().all(func(trail): return trail.is_queued_for_deletion()),
+		true,
+		"clean"
+	)
+
+
+## Every setting at its lowest, highest and first value, while cards are about.
+func test_playground_settings_never_lose_a_card() -> void:
+	var game := _open_playground()
+	game.panel.set_value("deal.gap", 0.0)
+	game.deal()
+	for key in game.panel.get_keys():
+		var first: Variant = game.panel.get_value(key)
+		var others: Array = []
+		if first is bool:
+			others = [not first]
+		elif key.ends_with(".shape"):
+			others = [0, 1, 2, 3]
+		elif key != "time.speed":
+			others = [-1000.0, 1000.0] if key != "players.seat" else [0]
+		for value: Variant in others + [first]:
+			game.panel.set_value(key, value)
+			game.deal()
+			await frames(1)
+			_check_playground(game, key)
+		check(game.panel.get_value(key), first, key + " is back")
+	game.panel.set_value("deal.gap", 0.0)
+	for players in [4, 2, 6, 1]:
+		game.panel.set_value("players.count", players)
+		game.panel.set_value("players.seat", players - 1)
+		game.deal()
+		check(game.hands.size(), players, "hands")
+		check(game.seat, players - 1, "seat")
+		_check_playground(game, "%d players" % players)
+	game.panel.reset()
+	check(game.panel.describe_changes(), "", "nothing differs after a reset")
+	game.gather()
+	check(game.deck.cards.size(), 46, "all but the columns are in the deck")
+
+
+func test_playground_drags_from_any_seat() -> void:
+	var game := _open_playground()
+	game.camera.make_current()
+	camera = game.camera
+	game.panel.set_value("camera.glide_time", 0.0)
+	game.panel.set_value("deal.gap", 0.0)
+	game.panel.set_value("players.count", 4)
+	game.gather()
+	game.deal()
+	for seat in 4:
+		game.panel.set_value("players.seat", seat)
+		await settle()
+		var card := game.hands[seat].cards[3]
+		await drag_and_drop(over(card), on_screen(game.row.global_position))
+		check(card.zone, game.row, "dragged from seat %d" % seat)
+
+
+func _open_playground() -> Playground:
+	var game: Playground = load("res://demo/playground.tscn").instantiate()
+	add_child(game)
+	return game
+
+
+func _check_playground(game: Playground, when: String) -> void:
+	var count := 0
+	for zone in game._get_zones():
+		count += zone.cards.size()
+		for slot in zone._slots:
+			check(slot.is_finite(), true, when + ": places")
+	check(count, 52, when + ": cards")
 
 
 func test_battle_cards_cost_energy() -> void:
