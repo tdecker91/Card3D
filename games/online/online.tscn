@@ -82,7 +82,6 @@ mesh = SubResource("table")
 
 [node name="Table" type="Node3D" parent="."]
 script = ExtResource("9")
-confirm_moves = true
 
 [node name="Hand" type="Node3D" parent="Table"]
 position = Vector3(0, 3.2, 7.4)

@@ -79,7 +79,7 @@ var cards: Array[CardNode3D]:
 		return _cards.duplicate()
 
 var _cards: Array[CardNode3D] = []
-var _view: Array[CardNode3D] = []  # _cards, as if all waiting moves were confirmed
+var _view: Array[CardNode3D] = []  # _cards, as if the moves that wait for an answer were made
 var _slots: Array[Transform3D] = []  # where the cards in _view rest
 var _shown: Array[CardNode3D] = []  # order displayed during a drag, with gaps for held cards
 var _shown_slots: Array[Transform3D] = []
@@ -421,7 +421,7 @@ func _refresh() -> void:
 		var card := order[i]
 		if card._zone == self:
 			card._set_target(slots[i])
-		elif card._is_waiting:
+		elif not card._is_held:  # it waits here, and is still in the zone it came from
 			var to_own_zone := card._zone.global_transform.affine_inverse()
 			card._set_target(to_own_zone * global_transform * slots[i])
 
