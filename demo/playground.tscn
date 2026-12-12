@@ -57,7 +57,6 @@ allow_drop = false
 
 [sub_resource type="Resource" id="row_rules"]
 script = ExtResource("4")
-capacity = 5
 
 [sub_resource type="Resource" id="hand_rules"]
 script = ExtResource("4")
@@ -92,6 +91,7 @@ position = Vector3(-8.2, -0.01, -3.4)
 mesh = SubResource("slot")
 
 [node name="DiscardSlot" type="MeshInstance3D" parent="."]
+visible = false
 position = Vector3(-8.2, -0.01, 0.6)
 mesh = SubResource("slot")
 
@@ -118,6 +118,7 @@ layout = SubResource("pile")
 rules = SubResource("deck_rules")
 
 [node name="Discard" type="Node3D" parent="Table"]
+visible = false
 position = Vector3(-8.2, 0, 0.6)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
@@ -132,6 +133,7 @@ rules = SubResource("row_rules")
 drop_size = Vector2(12.5, 4.3)
 
 [node name="Column1" type="Node3D" parent="Table"]
+visible = false
 position = Vector3(8.2, 0, -3.4)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
@@ -139,6 +141,7 @@ layout = SubResource("cascade")
 rules = SubResource("column_rules")
 
 [node name="Column2" type="Node3D" parent="Table"]
+visible = false
 position = Vector3(11.1, 0, -3.4)
 rotation = Vector3(-1.5708, 0, 0)
 script = ExtResource("3")
@@ -147,28 +150,12 @@ rules = SubResource("column_rules")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
-[node name="ShowPanel" type="CheckButton" parent="UI"]
-unique_name_in_owner = true
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -130.0
-offset_top = 8.0
-offset_right = -8.0
-offset_bottom = 39.0
-grow_horizontal = 0
-focus_mode = 0
-button_pressed = true
-text = "Settings"
-
 [node name="Panel" type="PanelContainer" parent="UI"]
 unique_name_in_owner = true
-anchors_preset = 9
-anchor_bottom = 1.0
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 298.0
-offset_bottom = -8.0
+offset_bottom = 8.0
 script = ExtResource("11")
 
 [node name="Box" type="VBoxContainer" parent="UI/Panel"]
@@ -177,7 +164,10 @@ layout_mode = 2
 [node name="Status" type="Label" parent="UI/Panel/Box"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Drag cards anywhere"
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 14
+text = "Click the deck to draw. Click or drag a card to play it or take it back."
+autowrap_mode = 3
 
 [node name="Actions" type="GridContainer" parent="UI/Panel/Box"]
 layout_mode = 2
@@ -212,7 +202,24 @@ focus_mode = 0
 text = "Stir"
 tooltip_text = "Moves cards about at random, to watch the motion"
 
+[node name="ShowPanel" type="CheckButton" parent="UI/Panel/Box/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Settings"
+
+[node name="Menu" type="Button" parent="UI/Panel/Box/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Menu"
+script = ExtResource("10")
+
 [node name="Scroll" type="ScrollContainer" parent="UI/Panel/Box"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -223,6 +230,8 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Bottom" type="HBoxContainer" parent="UI/Panel/Box"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 
 [node name="Reset" type="Button" parent="UI/Panel/Box/Bottom"]
@@ -238,11 +247,3 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 text = "Copy changes"
-
-[node name="Menu" type="Button" parent="UI/Panel/Box/Bottom"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Menu"
-script = ExtResource("10")

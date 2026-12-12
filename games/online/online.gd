@@ -3,16 +3,13 @@ extends Node3D
 ## Whoever has no cards left wins. It is Crazy Eights without the special eights.
 ##
 ## The scene never changes the game by itself: it asks the server, and shows what the server says.
-## The switch compares two ways to show your own move while the answer is on its way:
-## [br]- Ask first: the move is postponed. The card waits on the pile until the server agrees.
-## [br]- Act first: the move is made at once, and undone if the server refuses.
+## A card you play is postponed: it waits on the pile until the server agrees, and goes back if not.
 
 const NetCard := preload("res://games/online/net_card.gd")
 const PretendServer := preload("res://games/online/pretend_server.gd")
 
 var is_my_turn := false
 var is_over := false
-var is_asking_first := true
 
 var _asked: Dictionary[int, CardMove] = {}  # moves the server has not answered yet
 var _next_id := 0
@@ -25,7 +22,6 @@ var _is_drawing := false
 @onready var deck: CardZone3D = $Table/Deck
 @onready var discard: CardZone3D = $Table/Discard
 @onready var status: Label = %Status
-@onready var hint: Label = %Hint
 
 
 func _ready() -> void:
@@ -33,11 +29,9 @@ func _ready() -> void:
 	table.move_requested.connect(_on_move_requested)
 	deck.clicked.connect(func(_zone): draw_card())
 	%NewGame.pressed.connect(start)
-	%AskFirst.toggled.connect(_set_ask_first)
 	%ShowRules.toggled.connect(func(value): %RulesText.visible = value)
 	%Delay.value_changed.connect(_set_delay)
 	%Refuse.value_changed.connect(_set_refuse_chance)
-	_set_ask_first(%AskFirst.button_pressed)
 	_set_delay(%Delay.value)
 	_set_refuse_chance(%Refuse.value)
 	start()
@@ -63,11 +57,9 @@ func draw_card() -> void:
 
 ## A card was dropped. How you sort your own hand is nobody else's business.
 func _on_move_requested(move: CardMove) -> void:
-	if move.to_zone != discard:
-		return
-	if is_asking_first:
+	if move.to_zone == discard:
 		table.postpone_move(move)  # or it is made as soon as this returns
-	_ask_to_play(move)
+		_ask_to_play(move)
 
 
 func _ask_to_play(move: CardMove) -> void:
@@ -110,8 +102,7 @@ func _finish_my_move(id: int) -> void:
 	var move := _asked[id]
 	_asked.erase(id)
 	move.cards[0].is_asking = false
-	if move.from_zone == hand and not discard.cards.has(move.cards[0]):
-		table.confirm_move(move, -1)
+	table.confirm_move(move, -1)
 
 
 func _undo_my_move(id: int) -> void:
@@ -120,10 +111,7 @@ func _undo_my_move(id: int) -> void:
 	var move := _asked[id]
 	_asked.erase(id)
 	move.cards[0].is_asking = false
-	if discard.cards.has(move.cards[0]):
-		hand.add_cards(move.cards, mini(move.from_indices[0], hand.cards.size()))
-	else:
-		table.reject_move(move)
+	table.reject_move(move)
 
 
 func _show_start(message: Dictionary) -> void:
@@ -177,15 +165,6 @@ func _describe_turn() -> String:
 func _set_my_turn(value: bool) -> void:
 	is_my_turn = value
 	discard.rules.is_my_turn = value
-
-
-func _set_ask_first(value: bool) -> void:
-	is_asking_first = value
-	hint.text = (
-		"The card waits on the pile until the server agrees."
-		if value
-		else "The move is made at once, and undone if the server refuses."
-	)
 
 
 func _set_delay(value: float) -> void:

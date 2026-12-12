@@ -14,7 +14,7 @@ const HAND_SIZE := 6
 ## Seconds for a question to arrive and the answer to come back.
 var delay := 1.0
 ## How often an allowed move is refused anyway, from 0 to 1, to see what that looks like.
-var refuse_chance := 0.2
+var refuse_chance := 0.0
 ## Seconds the other player thinks.
 var thinking_time := 0.8
 

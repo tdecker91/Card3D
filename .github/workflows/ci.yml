@@ -41,7 +41,7 @@ jobs:
       - name: Run the menu, the games and the playground
         shell: bash
         run: |
-          for scene in games/menu games/card_table/card_table games/solitaire/solitaire games/battle/battle games/online/online demo/playground; do
+          for scene in games/menu games/solitaire/solitaire games/battle/battle games/online/online demo/playground; do
             godot --headless --path . "res://$scene.tscn" --quit-after 120 2>&1 | tee -a demo.log
           done
           if grep -q "SCRIPT ERROR" demo.log; then exit 1; fi

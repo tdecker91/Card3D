@@ -20,9 +20,9 @@ horizontal_alignment = 1
 [node name="CardTable" type="Button" parent="List"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-text = "Card table (start here)"
+text = "Card table"
 script = ExtResource("1")
-scene = "res://games/card_table/card_table.tscn"
+scene = "res://demo/playground.tscn"
 
 [node name="Solitaire" type="Button" parent="List"]
 custom_minimum_size = Vector2(0, 48)
@@ -44,10 +44,3 @@ layout_mode = 2
 text = "Online (pretend server)"
 script = ExtResource("1")
 scene = "res://games/online/online.tscn"
-
-[node name="Playground" type="Button" parent="List"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-text = "Playground (tune the feel)"
-script = ExtResource("1")
-scene = "res://demo/playground.tscn"
