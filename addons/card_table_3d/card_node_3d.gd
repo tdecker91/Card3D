@@ -23,6 +23,8 @@ const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
 	set(value):
 		size = value
 		update_configuration_warnings()
+		if _zone:
+			_zone._on_card_resized(self)
 ## Turns the card over, with an animation.
 @export var face_up := true:
 	set(value):
@@ -200,7 +202,7 @@ func _leave_zone() -> void:
 	_is_changing_parent = true
 	get_parent().remove_child(self)
 	_is_changing_parent = false
-	_is_hovered = false
+	_hover_amount = 0.0
 	transform = pose.orthonormalized()
 
 
@@ -216,6 +218,15 @@ func _set_target(target: Transform3D) -> void:
 	_target = target
 	_is_travelling = true
 	_wake()
+
+
+## Its zone moved, and the card should stay where it is.
+func _shift(change: Transform3D) -> void:
+	_spring.value = change * _spring.value
+	_spring.velocity = change.basis * _spring.velocity
+	_rotation = (change.basis.get_rotation_quaternion() * _rotation).normalized()
+	_target = change * _target
+	_write_transform()
 
 
 func _set_hovered(value: bool) -> void:

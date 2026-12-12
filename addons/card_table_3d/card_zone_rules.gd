@@ -17,7 +17,8 @@ extends Resource
 ## The player may drop cards in between the others. If not, dropped cards always go on the end, as
 ## in a solitaire column.
 @export var allow_insert := true
-## Most cards the player can fill the zone to. 0 means no limit.
+## Most cards the player can fill the zone to. 0 means no limit. Cards that wait for an answer take
+## up room in both zones, so that it fits whatever the answer is.
 @export_range(0, 100, 1, "or_greater") var capacity := 0
 
 
@@ -40,9 +41,10 @@ func can_release(_move: CardMove) -> bool:
 	return true
 
 
-## Asked of the zone the cards are dropped on, including when they only change order.
+## Asked of the zone the cards are dropped on, including when they only change order. Asked every
+## frame while cards are held over it, so it may depend on anything that changes in your game.
 func can_accept(move: CardMove) -> bool:
 	if move.from_zone == move.to_zone:
 		return allow_reorder
-	var has_room := capacity <= 0 or move.to_zone.cards.size() + move.cards.size() <= capacity
-	return allow_drop and has_room
+	var count := move.to_zone._count_with_expected() + move.cards.size()
+	return allow_drop and (capacity <= 0 or count <= capacity)

@@ -98,9 +98,9 @@ func _notification(what: int) -> void:
 
 	match what:
 		NOTIFICATION_ENTER_TREE:
-			_table = _find_table()
-			if _table:
-				_table.add_zone(self)
+			var above := _find_table()
+			if above and not is_instance_valid(_table):  # or add_zone() has chosen another
+				above.add_zone(self)
 		NOTIFICATION_READY:
 			_adopt_cards()
 		NOTIFICATION_EXIT_TREE:
@@ -109,6 +109,8 @@ func _notification(what: int) -> void:
 			_table = null
 		NOTIFICATION_PREDELETE:
 			_is_dying = true
+			if is_instance_valid(_table):  # it was never in the scene
+				_table.remove_zone(self)
 
 
 ## In the editor a zone only shows where things will be. It moves nothing, so that opening a scene
@@ -263,6 +265,7 @@ func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player:
 	for i in new_cards.size():
 		order.insert(index + i, new_cards[i])
 	if order == _cards:
+		_refresh()  # it may have shown a move that was waiting
 		return true
 
 	# From here on nothing can fail
@@ -276,6 +279,7 @@ func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player:
 	for i in new_cards.size():
 		if new_cards[i]._zone != self:
 			new_cards[i]._enter_zone(self, i * stagger)
+		_sort_child(index + i, new_cards.size())
 	for source in sources:
 		source._on_cards_changed()
 	_on_cards_changed()
@@ -288,6 +292,18 @@ func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player:
 			move.from_zone.cards_removed.emit(move)
 		cards_added.emit(move)
 	return true
+
+
+## Keeps child nodes in the order of the cards, so that a copy or a saved scene has it too.
+func _sort_child(index: int, count: int) -> void:
+	var card := _cards[index]
+	var at := card.get_index()
+	if index > 0:
+		var before := _cards[index - 1].get_index()
+		move_child(card, before if at < before else before + 1)
+	elif count < _cards.size():
+		var after := _cards[count].get_index()
+		move_child(card, after - 1 if at < after else after)
 
 
 ## One move for each run of cards that come from the same place.
@@ -357,6 +373,20 @@ func _get_rules() -> CardZoneRules:
 	return _default_rules
 
 
+## The cards that are here, and those that wait to come.
+func _count_with_expected() -> int:
+	return _cards.size() + _view.filter(func(card): return card._zone != self).size()
+
+
+func _on_card_resized(card: CardNode3D) -> void:
+	_refresh()
+	if not _table:
+		return
+	for zone in _table._zones:  # it may be shown elsewhere, by a drag or while it waits
+		if zone != self and (zone._view.has(card) or zone._is_previewing and zone._shown.has(card)):
+			zone._refresh()
+
+
 func _on_cards_changed() -> void:
 	_is_previewing = false
 	if _table:
@@ -408,6 +438,8 @@ func _refresh() -> void:
 
 	if not _cards.is_empty():
 		_last_card_size = _cards[0].size
+	if _table:
+		_table._follow_moving_zones()
 	_view = _table._get_view(self) if _table else cards
 	_slots = _get_slots_for(_view)
 
