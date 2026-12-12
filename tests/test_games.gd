@@ -267,23 +267,56 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	var game := _open_battle(1)
 	var wisp: CreatureCard = game.spots[1].cards[0]
 	game.energy = 20
+	var owl := _creature("owl")
 	_arrange(game.hand, [_creature("fireball"), _creature("dragon")])
+	game.lane.add_card(owl)
+	owl.is_ready = true
 	game._update()
 
 	game.table.pick_up(game.hand.cards[0])
 	check(game.ghost.edge, CreatureCard.Edge.TARGET, "may be hit")
+	check(wisp.edge, CreatureCard.Edge.NONE, "a spell cannot hit a wisp")
+	game.table._set_target(game.hand, 0)
+	check(game._arrow.visible, false, "still a card")
 	game.table._set_target(game.ghost_zone, 0)
+	check(game._arrow.visible, true, "an arrow outside the hand")
 	check(game.ghost.edge, CreatureCard.Edge.AIMED, "over the ghost")
 	game.table._set_target(game.spots[1], 0)
 	check(game.ghost.edge, CreatureCard.Edge.TARGET, "left the ghost")
-	check(wisp.edge, CreatureCard.Edge.AIMED, "over the wisp")
-	game.table.cancel_drag()
-	check(wisp.edge, CreatureCard.Edge.NONE, "cancelled")
+	check(game._arrow.is_blocked, true, "the wisp refuses")
+	game.table._set_target(game.hand, 0)
+	check(game._arrow.visible, false, "a card again")
+	game.table._set_target(game.spots[1], 0)
+	check(game.table.drop_on(game.spots[1]), false, "refused")
+	check(game.hand.cards.size(), 2, "the spell is back")
+	check(game._arrow.visible, false, "no arrow left")
+	check(game.ghost.edge, CreatureCard.Edge.NONE, "no edges left")
 
+	game.table.pick_up(owl)
+	check(game._arrow.visible, true, "creatures aim at once")
+	check(wisp.edge, CreatureCard.Edge.TARGET, "a creature can hit a wisp")
+	check(game.table.drop_on(game.spots[1]), true, "attack")
+	check(game._arrow.visible, false, "no arrow after the attack")
+	check(wisp.health, 2, "hit")
+	game.energy = 20
+
+	game._update()
 	game.table.pick_up(game.hand.cards[1])
 	game.table._set_target(game.ghost_zone, 0)
 	check(game.ghost.edge, CreatureCard.Edge.NONE, "a creature from the hand cannot hit")
 	game.table.cancel_drag()
+
+
+## CI fails on script errors, which is what this used to cause.
+func test_battle_can_be_left_while_aiming() -> void:
+	var game := _open_battle(1)
+	_arrange(game.hand, [_creature("fireball")])
+	game._update()
+	game.table.pick_up(game.hand.cards[0])
+	game.table._set_target(game.ghost_zone, 0)
+	game.queue_free()
+	await frames(2)
+	check(is_instance_valid(game), false, "gone")
 
 
 func test_battle_effects() -> void:
@@ -429,6 +462,8 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 			options.append([card, game.lane, card.cost])
 			continue
 		for enemy in game.get_enemies():
+			if not Battle.EnemyRules.can_hit(card, enemy):
+				continue
 			# Kill wisps where it costs little, and otherwise hit the ghost
 			var is_wisp := enemy != game.ghost
 			var is_good := is_wisp and card.attack >= enemy.health and card.kind != "spider"

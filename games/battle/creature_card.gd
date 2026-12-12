@@ -47,6 +47,7 @@ var edge := Edge.NONE:
 
 var _body := Node3D.new()
 var _swelling: Tween
+var _lunging: Tween
 var _edge_paint := _make_paint(GREEN)
 var _edge_quad: MeshInstance3D
 var _attack_label := _make_label(Vector2(-0.85, -1.38), 90, GOLD)
@@ -121,11 +122,31 @@ func float_text(text: String, color: Color) -> void:
 
 
 func shake() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or (_lunging and _lunging.is_running()):
 		return
 	var tween := _body.create_tween()
 	for x: float in [0.25, -0.2, 0.12, 0.0]:
 		tween.tween_property(_body, "position:x", x, 0.05)
+
+
+## Leaves the visible card where it was picked up, while the library moves the card itself under the
+## pointer. A spell almost disappears.
+func start_aiming(from: Transform3D) -> void:
+	_body.top_level = true
+	_body.global_transform = from
+	if is_spell():
+		_swell(0.35)
+
+
+## Puts the visible card back where the library has it.
+func stop_aiming() -> void:
+	if not _body.top_level:
+		return
+	_body.top_level = false
+	_body.transform = Transform3D.IDENTITY
+	if is_spell():
+		_body.scale = Vector3.ONE * 0.35
+		_swell(1.0)
 
 
 func _swell(to: float) -> void:
@@ -142,6 +163,7 @@ func lunge(at: Vector3, time: float) -> void:
 	var goal := to_local(at) * 0.6
 	goal.z = 1.0
 	var tween := _body.create_tween().set_trans(Tween.TRANS_QUAD)
+	_lunging = tween
 	tween.tween_property(_body, "position", goal, time * 0.4).set_ease(Tween.EASE_IN)
 	tween.tween_property(_body, "position", Vector3.ZERO, time * 0.6).set_ease(Tween.EASE_OUT)
 

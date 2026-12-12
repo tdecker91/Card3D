@@ -8,6 +8,10 @@ enum Plan { STRIKE, WAIL, SUMMON }
 
 const CreatureCard := preload("res://games/battle/creature_card.gd")
 const Cards := preload("res://games/battle/cards.gd")
+const AimArrow := preload("res://games/battle/aim_arrow.gd")
+const EnemyRules := preload("res://games/battle/enemy_rules.gd")
+const ORANGE := Color(1.0, 0.42, 0.1)
+const GREY := Color(0.7, 0.7, 0.72)
 const MAX_ENERGY := 8
 const PLAYER_HEALTH := 20
 
@@ -20,6 +24,11 @@ var ghost: CreatureCard
 var plan := Plan.STRIKE
 var is_over := false
 var is_enemy_turn := false
+
+var _arrow := AimArrow.new()
+var _dragged: CreatureCard
+var _aiming: CreatureCard  # the card the arrow comes from
+var _picked_up_at: Transform3D
 
 @onready var table: CardTable3D = $Table
 @onready var hand: CardZone3D = $Table/Hand
@@ -39,7 +48,9 @@ func _ready() -> void:
 	table.cards_moved.connect(_on_cards_moved)
 	table.drag_started.connect(_on_drag_started)
 	table.drag_target_changed.connect(_on_drag_target_changed)
-	table.drag_ended.connect(func(_cards): _update())
+	table.drag_ended.connect(_on_drag_ended)
+	add_child(_arrow)
+	_arrow.visible = false
 	hand.cards_added.connect(_on_hand_cards_added)
 	lane.cards_added.connect(_on_lane_cards_added)
 	%EndTurn.pressed.connect(end_turn)
@@ -158,6 +169,7 @@ func _enemy_hits(enemy: CreatureCard) -> void:
 
 func _on_cards_moved(move: CardMove) -> void:
 	var card: CreatureCard = move.cards[0]
+	_stop_aiming()
 	if move.to_zone == lane and move.from_zone == hand:
 		energy -= card.cost
 		card.is_ready = false
@@ -171,7 +183,9 @@ func _on_cards_moved(move: CardMove) -> void:
 			card.queue_free()
 			_damage(target, card.attack)
 		else:
-			lane.add_cards([card], move.from_indices[0])  # it flies back by itself
+			lane.add_cards([card], move.from_indices[0])
+			card.snap_to_target()
+			card.lunge(target.global_position, pause * 0.7)
 			_fight(card, target)
 	_update()
 
@@ -258,19 +272,65 @@ func _on_lane_cards_added(move: CardMove) -> void:
 ## Shows where the card may go.
 func _on_drag_started(cards: Array[CardNode3D]) -> void:
 	var card: CreatureCard = cards[0]
+	_dragged = card
+	_picked_up_at = card.global_transform
 	if card.is_spell() or card.is_on_board:
 		for enemy in get_enemies():
-			enemy.edge = CreatureCard.Edge.TARGET
+			if EnemyRules.can_hit(card, enemy):
+				enemy.edge = CreatureCard.Edge.TARGET
 	else:
 		lane_light.visible = true
+	if card.is_on_board:
+		_start_aiming(card)
 
 
-## Makes the enemy that would be hit stand out.
+## Shows what would be hit. A spell is a card in the hand, and an arrow as soon as it leaves it.
 func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool) -> void:
 	for enemy in get_enemies():
 		if enemy.edge != CreatureCard.Edge.NONE:
 			var is_aimed := is_allowed and enemy.zone == zone
 			enemy.edge = CreatureCard.Edge.AIMED if is_aimed else CreatureCard.Edge.TARGET
+
+	if not table.is_dragging():
+		return
+	var card := _dragged
+	if card.is_spell():
+		if zone == hand:
+			_stop_aiming()
+		elif not _aiming:
+			_start_aiming(card)
+	var is_enemy := zone != null and zone.rules is EnemyRules and not zone.cards.is_empty()
+	_arrow.is_blocked = is_enemy and not is_allowed
+	_arrow.color = GREY if _arrow.is_blocked else ORANGE
+	if _arrow.is_blocked:
+		var enemy: CreatureCard = zone.cards[0]
+		enemy.shake()
+		enemy.float_text("Immune", CreatureCard.BLUE)
+
+
+func _on_drag_ended(_cards: Array[CardNode3D]) -> void:
+	if is_queued_for_deletion():
+		return  # leaving the game ends the drag too
+	if _aiming:
+		_aiming.snap_to_target()  # to the player it was never away
+	_stop_aiming()
+	_update()
+
+
+func _start_aiming(card: CreatureCard) -> void:
+	_aiming = card
+	_arrow.from = _picked_up_at.origin
+	_arrow.color = ORANGE
+	_arrow.is_blocked = false
+	_arrow.visible = true
+	card.start_aiming(_picked_up_at)
+
+
+func _stop_aiming() -> void:
+	_arrow.visible = false
+	if is_instance_valid(_aiming):
+		_aiming.stop_aiming()
+	_aiming = null
 
 
 func _update() -> void:

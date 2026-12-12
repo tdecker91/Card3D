@@ -10,6 +10,7 @@ const ALL: Dictionary[String, Dictionary] = {
 	"dragon":
 	{"cost": 5, "attack": 4, "health": 6, "count": 2, "text": "Played: 2 damage to all enemies"},
 	"fireball": {"cost": 2, "attack": 4, "health": 0, "count": 3, "text": "4 damage to one enemy"},
-	"ghost": {"cost": 0, "attack": 5, "health": 20, "count": 0, "text": ""},
-	"wisp": {"cost": 0, "attack": 3, "health": 3, "count": 0, "text": "Hits back"},
+	"ghost": {"cost": 0, "attack": 5, "health": 16, "count": 0, "text": ""},
+	"wisp":
+	{"cost": 0, "attack": 2, "health": 3, "count": 0, "text": "Hits back. Spells cannot hit it"},
 }
