@@ -1,0 +1,38 @@
+class_name CardZoneRules
+extends Resource
+## Decides what the player may pick up from a zone and drop on it.
+##
+## Use the settings for simple cases, and extend this for the rules of your game. Only the player is
+## held to these: calls such as [method CardZone3D.add_cards] always go through. Hold settings only,
+## as one resource can be shared by several zones.
+
+## The player may pick cards up from here.
+@export var allow_drag := true
+## The player may drop cards here from other zones.
+@export var allow_drop := true
+## The player may change the order of the cards.
+@export var allow_reorder := true
+## Most cards the player can fill the zone to. 0 means no limit.
+@export_range(0, 100, 1, "or_greater") var capacity := 0
+
+
+## Returns the cards to pick up when the player drags [param card]. Return several to move them
+## together, or none if the card has to stay. It can still be clicked.
+func get_dragged_cards(card: CardNode3D, _zone: CardZone3D) -> Array[CardNode3D]:
+	var cards: Array[CardNode3D] = []
+	if allow_drag:
+		cards.append(card)
+	return cards
+
+
+## Asked of the zone the cards are leaving.
+func can_release(_move: CardMove) -> bool:
+	return true
+
+
+## Asked of the zone the cards are dropped on, including when they only change order.
+func can_accept(move: CardMove) -> bool:
+	if move.from_zone == move.to_zone:
+		return allow_reorder
+	var has_room := capacity <= 0 or move.to_zone.cards.size() + move.cards.size() <= capacity
+	return allow_drop and has_room
