@@ -122,6 +122,12 @@ func release(at: Vector2) -> void:
 	send_button(at, false)
 
 
+func click(at: Vector2) -> void:
+	move_mouse(at)
+	press(at)
+	release(at)
+
+
 ## Picks a card up and leaves it held at the given point.
 func drag(from: Vector2, to: Vector2) -> void:
 	move_mouse(from)
