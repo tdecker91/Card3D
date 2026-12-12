@@ -1,7 +1,10 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_cascade_layout.svg")
 class_name CardCascadeLayout
 extends CardZoneLayout
 ## Cards overlapping down a column, like a solitaire tableau. The first card stays put.
 
+## Distance from one card down to the next.
 @export var step := 0.8:
 	set(value):
 		step = value

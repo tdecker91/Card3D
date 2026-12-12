@@ -1,3 +1,5 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_table_3d.svg")
 class_name CardTable3D
 extends Node3D
 ## Lets the player hover, click and drag the cards in the [CardZone3D]s below it.
@@ -8,6 +10,7 @@ extends Node3D
 ## Nothing changes until a drag is dropped: held cards stay in their zone, and the gap is a preview.
 ## Signals are emitted when the drag is completely over, so handlers may free or move the cards.
 
+## The player picked cards up.
 signal drag_started(cards: Array[CardNode3D])
 ## The cards are no longer held, whether they were dropped, refused or cancelled. Comes after
 ## [signal cards_moved] and [signal drop_rejected].
@@ -32,6 +35,7 @@ const _NO_POINTER := -2  # picked up from code
 @export_group("Tilt")
 ## How much held cards lean into the movement, in degrees for each unit per second.
 @export var tilt := 1.2
+## Held cards never lean further than this.
 @export_range(0.0, 80.0, 1.0, "suffix:°") var max_tilt := 35.0
 
 var _zones: Array[CardZone3D] = []
@@ -67,6 +71,30 @@ func _notification(what: int) -> void:
 			_can_hover = false
 		NOTIFICATION_WM_MOUSE_EXIT:
 			_can_hover = false
+
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+
+
+func _get_configuration_warnings() -> PackedStringArray:
+	if _has_zone_below(self):
+		return []
+	return [
+		(
+			"This table has no zones, so there is nothing to play with."
+			+ " Add a CardZone3D anywhere below it, or call add_zone() from code."
+		)
+	]
+
+
+func _has_zone_below(node: Node) -> bool:
+	return node.get_children().any(
+		func(child): return child is CardZone3D or _has_zone_below(child)
+	)
 
 
 ## Follows the pointer while a button is down. UI above the table cannot interrupt a drag here.
@@ -145,6 +173,7 @@ func add_zone(zone: CardZone3D) -> void:
 	_zones.append(zone)
 
 
+## Stops the player from using a zone. A drag from it is cancelled.
 func remove_zone(zone: CardZone3D) -> void:
 	if not _zones.has(zone):
 		return
@@ -160,6 +189,7 @@ func remove_zone(zone: CardZone3D) -> void:
 		_must_ask_again = true
 
 
+## Returns true while the player holds cards.
 func is_dragging() -> bool:
 	return _state == State.DRAGGING
 

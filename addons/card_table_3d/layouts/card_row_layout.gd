@@ -1,7 +1,10 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_row_layout.svg")
 class_name CardRowLayout
 extends CardZoneLayout
 ## Cards side by side, centred. They overlap when they would not fit.
 
+## Cards start to overlap when the row would be wider than this.
 @export var max_width := 20.0:
 	set(value):
 		max_width = value

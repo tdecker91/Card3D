@@ -1,3 +1,5 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_zone_rules.svg")
 class_name CardZoneRules
 extends Resource
 ## Decides what the player may pick up from a zone and drop on it.

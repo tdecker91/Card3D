@@ -1,12 +1,17 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_node_3d.svg")
 class_name CardNode3D
 extends Node3D
 ## A card. Put your own meshes inside it, facing +Z, and add it to a [CardZone3D].
 ##
 ## The zone decides where the card belongs, and the card moves itself there. While it is in a zone,
 ## the library controls the card's own transform, and never touches the nodes inside it.
+## [br][br]
+## A card that is placed inside a zone in the editor joins that zone when the game starts.
 
 ## The player clicked the card without dragging it.
 signal clicked(card: CardNode3D)
+## The mouse came over the card or left it, or [method CardTable3D.highlight] was used.
 signal hover_changed(card: CardNode3D, hovered: bool)
 ## The card has arrived where its zone wants it.
 signal settled(card: CardNode3D)
@@ -14,7 +19,10 @@ signal settled(card: CardNode3D)
 const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
 
 ## Width and height of the card. Used to space cards out and to find the one under the mouse.
-@export var size := Vector2(2.5, 3.5)
+@export var size := Vector2(2.5, 3.5):
+	set(value):
+		size = value
+		update_configuration_warnings()
 ## Turns the card over, with an animation.
 @export var face_up := true:
 	set(value):
@@ -24,6 +32,7 @@ const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
 @export_group("Hover")
 ## How far the card moves while the mouse is over it. Z is towards the player.
 @export var hover_lift := Vector3(0.0, 0.7, 0.15)
+## How much larger the card is while the mouse is over it. 1 is its normal size.
 @export var hover_scale := 1.15
 
 ## The zone this card is in, or null.
@@ -59,12 +68,17 @@ var _hold_twist := Quaternion.IDENTITY
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		set_notify_local_transform(true)  # for the warning about scale
 	_flip_amount = 0.0 if face_up else 1.0
 	if _zone:
 		_write_transform()
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		update_configuration_warnings()
+
 	# Freed, or moved elsewhere by the game without asking the zone.
 	if what == NOTIFICATION_UNPARENTED and not _is_changing_parent and is_instance_valid(_zone):
 		var old_zone := _zone
@@ -72,17 +86,32 @@ func _notification(what: int) -> void:
 		old_zone._on_card_lost(self)
 
 
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings: PackedStringArray = []
+	if size.x <= 0.0 or size.y <= 0.0:
+		warnings.append("Size must be larger than zero, or the card cannot be clicked or dragged.")
+	if not scale.is_equal_approx(Vector3.ONE):
+		warnings.append(
+			"The zone overwrites the card's own scale. Scale the nodes inside the card instead."
+		)
+	return warnings
+
+
 func _process(delta: float) -> void:
+	if not _zone:  # the card is the game's to move
+		_flip_amount = 0.0 if face_up else 1.0
+		set_process(false)
+		return
 	if _delay > 0.0:
 		_delay -= delta
 		return
 
 	var is_busy := false
-	if _zone and not _is_held:
+	if not _is_held:
 		is_busy = _approach_target(delta)
 
 	var flip_goal := 0.0 if face_up else 1.0
-	var settle_time := _zone.settle_time if _zone else 0.0
+	var settle_time := _zone.settle_time
 	_hover_amount = _approach(_hover_amount, 1.0 if _is_hovered else 0.0, settle_time * 0.5, delta)
 	_flip_amount = _approach(_flip_amount, flip_goal, settle_time, delta)
 	_tilt.x = _approach(_tilt.x, _tilt_goal.x, settle_time * 0.6, delta)
@@ -120,7 +149,11 @@ func snap_to_target() -> void:
 func _enter_zone(new_zone: CardZone3D, delay: float) -> void:
 	var had_parent := get_parent() != null
 	var can_place := new_zone.is_inside_tree() and (is_inside_tree() or not had_parent)
-	_appears_in_place = not can_place or (not had_parent and transform == Transform3D.IDENTITY)
+	_appears_in_place = (
+		not can_place
+		or (not had_parent and transform == Transform3D.IDENTITY)
+		or (not _zone and get_parent() == new_zone)
+	)  # placed there in the editor
 
 	# Keep the card where it is in the world. A card without a parent is placed by its transform.
 	var pose := transform
