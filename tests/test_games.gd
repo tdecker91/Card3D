@@ -174,15 +174,18 @@ func test_battle_turtle_takes_the_hits() -> void:
 	check(turtle.health < 6, true, "the turtle was hit")
 
 
-## Thinking must pay off: a simple plan should do far better than random play, but not always win.
-func test_battle_is_winnable_but_not_trivial() -> void:
+## It is a demo, so it should be quick to win. Doing nothing must still lose.
+func test_battle_is_easy_to_win_but_can_be_lost() -> void:
 	var random_wins := _count_wins(false)
 	var planned_wins := _count_wins(true)
 	print("    (battles won of 40: random %d, with a plan %d)" % [random_wins, planned_wins])
-	if planned_wins < 28 or planned_wins == 40:
-		failures.append("a simple plan won %d of 40" % planned_wins)
-	if random_wins > planned_wins - 8:
-		failures.append("random play won %d of 40, a plan only %d" % [random_wins, planned_wins])
+	if planned_wins < 36:
+		failures.append("a simple plan won only %d of 40" % planned_wins)
+
+	var idle := _open_battle(1)
+	while not idle.is_over and idle.turn < 60:
+		idle.end_turn()
+	check(idle.player_health <= 0, true, "doing nothing loses")
 
 
 func _count_wins(has_plan: bool) -> int:
