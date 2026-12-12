@@ -287,6 +287,55 @@ func test_handlers_may_free_and_move() -> void:
 	b.free()
 
 
+func test_drag_target_changed() -> void:
+	var targets: PackedStringArray = []
+	table.drag_target_changed.connect(
+		func(zone, is_allowed):
+			targets.append("%s %s" % [zone.name if zone else &"none", is_allowed])
+	)
+	table.drag_ended.connect(func(_cards): targets.append("end"))
+	var up := on_screen(pile.global_position)
+
+	await drag(over(hand.cards[1]), over(hand.cards[2]))
+	move_mouse(up)
+	await frames(2)
+	move_mouse(up + Vector2(5, 0))
+	await frames(2)
+	check(targets, PackedStringArray(["Hand true", "Pile true"]), "once for each zone")
+	release(up)
+	check(targets.slice(2), PackedStringArray(["none false", "end"]), "dropped")
+
+	targets.clear()
+	pile.rules = CardZoneRules.new()
+	pile.rules.allow_drop = false
+	await drag(over(hand.cards[1]), up)
+	check(targets[-1], "Pile false", "refused")
+	pile.rules.allow_drop = true
+	pile.add_card(new_card("X"))  # so that the rules are asked again
+	await frames(2)
+	check(targets[-1], "Pile true", "allowed after all")
+	pile.free()
+	await frames(2)
+	check(targets[-1], "none false", "zone gone")
+	var count := targets.size()
+	table.cancel_drag()
+	check(targets.slice(count), PackedStringArray(["end"]), "not told twice")
+
+
+func test_handlers_may_cancel_when_the_target_changes() -> void:
+	table.drag_target_changed.connect(
+		func(zone, _is_allowed):
+			if zone == pile:
+				table.cancel_drag()
+	)
+	await drag_and_drop(over(hand.cards[1]), on_screen(pile.global_position))
+	check(names(hand) + "/" + names(pile), "ABCDE/", "cards")
+	check_idle("after")
+	check(table.pick_up(hand.cards[0]), true, "pick up from code")
+	check(table.drop_on(pile), false, "drop from code")
+	check_idle("after dropping from code")
+
+
 func test_changes_during_a_drag() -> void:
 	var up := on_screen(pile.global_position)
 	await drag(over(hand.cards[1]), up)

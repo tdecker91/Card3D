@@ -38,6 +38,7 @@ var is_enemy_turn := false
 func _ready() -> void:
 	table.cards_moved.connect(_on_cards_moved)
 	table.drag_started.connect(_on_drag_started)
+	table.drag_target_changed.connect(_on_drag_target_changed)
 	table.drag_ended.connect(func(_cards): _update())
 	hand.cards_added.connect(_on_hand_cards_added)
 	lane.cards_added.connect(_on_lane_cards_added)
@@ -262,6 +263,14 @@ func _on_drag_started(cards: Array[CardNode3D]) -> void:
 			enemy.edge = CreatureCard.Edge.TARGET
 	else:
 		lane_light.visible = true
+
+
+## Makes the enemy that would be hit stand out.
+func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool) -> void:
+	for enemy in get_enemies():
+		if enemy.edge != CreatureCard.Edge.NONE:
+			var is_aimed := is_allowed and enemy.zone == zone
+			enemy.edge = CreatureCard.Edge.AIMED if is_aimed else CreatureCard.Edge.TARGET
 
 
 func _update() -> void:

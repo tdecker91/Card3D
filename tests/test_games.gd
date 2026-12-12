@@ -263,6 +263,29 @@ func test_battle_creatures_rest_then_attack_and_come_back() -> void:
 	check(game.ghost.health, health - 3, "poison")
 
 
+func test_battle_shows_the_enemy_that_would_be_hit() -> void:
+	var game := _open_battle(1)
+	var wisp: CreatureCard = game.spots[1].cards[0]
+	game.energy = 20
+	_arrange(game.hand, [_creature("fireball"), _creature("dragon")])
+	game._update()
+
+	game.table.pick_up(game.hand.cards[0])
+	check(game.ghost.edge, CreatureCard.Edge.TARGET, "may be hit")
+	game.table._set_target(game.ghost_zone, 0)
+	check(game.ghost.edge, CreatureCard.Edge.AIMED, "over the ghost")
+	game.table._set_target(game.spots[1], 0)
+	check(game.ghost.edge, CreatureCard.Edge.TARGET, "left the ghost")
+	check(wisp.edge, CreatureCard.Edge.AIMED, "over the wisp")
+	game.table.cancel_drag()
+	check(wisp.edge, CreatureCard.Edge.NONE, "cancelled")
+
+	game.table.pick_up(game.hand.cards[1])
+	game.table._set_target(game.ghost_zone, 0)
+	check(game.ghost.edge, CreatureCard.Edge.NONE, "a creature from the hand cannot hit")
+	game.table.cancel_drag()
+
+
 func test_battle_effects() -> void:
 	var game := _open_battle(1)
 	var wisp: CreatureCard = game.spots[1].cards[0]
