@@ -1,0 +1,20 @@
+extends CardZoneRules
+## Build down in alternating colours. A card takes everything on top of it along.
+
+const PlayingCard := preload("res://demo/playing_card.gd")
+
+
+func get_dragged_cards(card: CardNode3D, zone: CardZone3D) -> Array[CardNode3D]:
+	if not card.face_up:
+		return []
+	return zone.cards.slice(zone.cards.find(card))
+
+
+func can_accept(move: CardMove) -> bool:
+	if move.from_zone == move.to_zone:
+		return false
+	var first: PlayingCard = move.cards[0]
+	if move.to_zone.cards.is_empty():
+		return first.rank == 13
+	var below: PlayingCard = move.to_zone.cards.back()
+	return below.face_up and first.rank == below.rank - 1 and first.is_red() != below.is_red()

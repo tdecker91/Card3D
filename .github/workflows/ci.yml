@@ -14,8 +14,8 @@ jobs:
         with:
           python-version: "3.x"
       - run: pip install "gdtoolkit==4.*"
-      - run: gdlint addons demo tests
-      - run: gdformat --check --line-length 100 addons demo tests
+      - run: gdlint addons demo games tests
+      - run: gdformat --check --line-length 100 addons demo games tests
 
   test:
     name: Tests (Godot ${{ matrix.godot }})
@@ -38,8 +38,10 @@ jobs:
           godot --headless --path . --script res://tests/run_tests.gd 2>&1 | tee tests.log
           # A script error inside a test does not change the exit code.
           if grep -q "SCRIPT ERROR" tests.log; then exit 1; fi
-      - name: Run the playground
+      - name: Run the menu, the games and the playground
         shell: bash
         run: |
-          godot --headless --path . --quit-after 120 2>&1 | tee demo.log
+          for scene in games/menu games/solitaire/solitaire games/battle/battle demo/playground; do
+            godot --headless --path . "res://$scene.tscn" --quit-after 120 2>&1 | tee -a demo.log
+          done
           if grep -q "SCRIPT ERROR" demo.log; then exit 1; fi

@@ -393,6 +393,8 @@ func _update_target() -> void:
 
 
 func _set_target(zone: CardZone3D, index: int) -> void:
+	if zone and not zone._get_rules().allow_insert:
+		index = _without_held(zone).size()
 	if zone == _target and index == _target_index and not _must_ask_again:
 		return
 

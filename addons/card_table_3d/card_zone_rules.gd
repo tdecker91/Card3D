@@ -14,15 +14,23 @@ extends Resource
 @export var allow_drop := true
 ## The player may change the order of the cards.
 @export var allow_reorder := true
+## The player may drop cards in between the others. If not, dropped cards always go on the end, as
+## in a solitaire column.
+@export var allow_insert := true
 ## Most cards the player can fill the zone to. 0 means no limit.
 @export_range(0, 100, 1, "or_greater") var capacity := 0
 
 
-## Returns the cards to pick up when the player drags [param card]. Return several to move them
-## together, or none if the card has to stay. It can still be clicked.
-func get_dragged_cards(card: CardNode3D, _zone: CardZone3D) -> Array[CardNode3D]:
+## Returns true if the player may pick [param card] up. If not, it can still be clicked.
+func can_drag(_card: CardNode3D, _zone: CardZone3D) -> bool:
+	return allow_drag
+
+
+## Returns the cards to pick up when the player drags [param card]. Extend this to move several
+## together. None means that the card has to stay, but [method can_drag] is simpler for that.
+func get_dragged_cards(card: CardNode3D, zone: CardZone3D) -> Array[CardNode3D]:
 	var cards: Array[CardNode3D] = []
-	if allow_drag:
+	if can_drag(card, zone):
 		cards.append(card)
 	return cards
 

@@ -1,0 +1,282 @@
+[gd_scene load_steps=29 format=3]
+
+[ext_resource type="Script" path="res://games/battle/battle.gd" id="1"]
+[ext_resource type="Shader" path="res://games/battle/planks.gdshader" id="2"]
+[ext_resource type="Script" path="res://addons/card_table_3d/card_zone_3d.gd" id="3"]
+[ext_resource type="Script" path="res://addons/card_table_3d/card_table_3d.gd" id="4"]
+[ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_pile_layout.gd" id="5"]
+[ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_fan_layout.gd" id="6"]
+[ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_row_layout.gd" id="7"]
+[ext_resource type="Script" path="res://games/battle/enemy_rules.gd" id="8"]
+[ext_resource type="Script" path="res://games/battle/lane_rules.gd" id="9"]
+[ext_resource type="Script" path="res://games/battle/ready_rules.gd" id="10"]
+[ext_resource type="Script" path="res://addons/card_table_3d/card_zone_rules.gd" id="11"]
+[ext_resource type="Script" path="res://games/menu_button.gd" id="12"]
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.05, 0.04, 0.04, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.95, 0.88, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="ShaderMaterial" id="wood"]
+shader = ExtResource("2")
+
+[sub_resource type="QuadMesh" id="table"]
+material = SubResource("wood")
+size = Vector2(44, 28)
+
+[sub_resource type="StandardMaterial3D" id="lane_paint"]
+albedo_color = Color(0.1, 0.07, 0.04, 0.45)
+roughness = 0.9
+transparency = 1
+
+[sub_resource type="QuadMesh" id="lane"]
+material = SubResource("lane_paint")
+size = Vector2(18, 4.3)
+
+[sub_resource type="StandardMaterial3D" id="light_paint"]
+albedo_color = Color(0.4, 0.9, 0.3, 0.14)
+roughness = 0.9
+transparency = 1
+shading_mode = 0
+
+[sub_resource type="QuadMesh" id="lane_light"]
+material = SubResource("light_paint")
+size = Vector2(18, 4.3)
+
+[sub_resource type="StandardMaterial3D" id="spot_paint"]
+albedo_color = Color(0.1, 0.07, 0.04, 0.4)
+roughness = 0.9
+transparency = 1
+
+[sub_resource type="QuadMesh" id="spot"]
+material = SubResource("spot_paint")
+size = Vector2(2.7, 3.7)
+
+[sub_resource type="Resource" id="pile"]
+script = ExtResource("5")
+
+[sub_resource type="Resource" id="fan"]
+script = ExtResource("6")
+radius = 18.0
+card_angle = 6.0
+
+[sub_resource type="Resource" id="row"]
+script = ExtResource("7")
+max_width = 16.5
+
+[sub_resource type="Resource" id="enemy_rules"]
+script = ExtResource("8")
+allow_insert = false
+
+[sub_resource type="Resource" id="lane_rules"]
+script = ExtResource("9")
+capacity = 5
+allow_reorder = false
+
+[sub_resource type="Resource" id="hand_rules"]
+script = ExtResource("10")
+allow_drop = false
+
+[sub_resource type="Resource" id="deck_rules"]
+script = ExtResource("11")
+allow_drag = false
+allow_drop = false
+
+[node name="Battle" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 0, 19)
+fov = 50.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5, 0.35, 0)
+light_color = Color(1, 0.93, 0.82, 1)
+light_energy = 0.75
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Wood" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.06)
+mesh = SubResource("table")
+
+[node name="Table" type="Node3D" parent="."]
+script = ExtResource("4")
+
+[node name="Ghost" type="Node3D" parent="Table"]
+position = Vector3(0, 5.3, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("enemy_rules")
+drop_margin = 0.3
+preview_count = 1
+
+[node name="Plan" type="Label3D" parent="Table/Ghost"]
+position = Vector3(0, 2.35, 0.1)
+modulate = Color(1, 0.85, 0.5, 1)
+outline_size = 16
+font_size = 72
+
+[node name="Wisp1" type="Node3D" parent="Table"]
+position = Vector3(-3.5, 5.3, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("enemy_rules")
+drop_margin = 0.2
+preview_count = 1
+
+[node name="Spot" type="MeshInstance3D" parent="Table/Wisp1"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("spot")
+
+[node name="Wisp2" type="Node3D" parent="Table"]
+position = Vector3(3.5, 5.3, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("enemy_rules")
+drop_margin = 0.2
+preview_count = 1
+
+[node name="Spot" type="MeshInstance3D" parent="Table/Wisp2"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("spot")
+
+[node name="Wisp3" type="Node3D" parent="Table"]
+position = Vector3(-7, 5.3, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("enemy_rules")
+drop_margin = 0.2
+preview_count = 1
+
+[node name="Spot" type="MeshInstance3D" parent="Table/Wisp3"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("spot")
+
+[node name="Wisp4" type="Node3D" parent="Table"]
+position = Vector3(7, 5.3, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("enemy_rules")
+drop_margin = 0.2
+preview_count = 1
+
+[node name="Spot" type="MeshInstance3D" parent="Table/Wisp4"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("spot")
+
+[node name="Lane" type="Node3D" parent="Table"]
+position = Vector3(0, 0.7, 0)
+script = ExtResource("3")
+layout = SubResource("row")
+rules = SubResource("lane_rules")
+drop_size = Vector2(18, 4.3)
+
+[node name="Shade" type="MeshInstance3D" parent="Table/Lane"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("lane")
+
+[node name="Light" type="MeshInstance3D" parent="Table/Lane"]
+position = Vector3(0, 0, -0.02)
+visible = false
+mesh = SubResource("lane_light")
+
+[node name="Hand" type="Node3D" parent="Table"]
+position = Vector3(0, -5, 2.5)
+script = ExtResource("3")
+layout = SubResource("fan")
+rules = SubResource("hand_rules")
+
+[node name="Deck" type="Node3D" parent="Table"]
+position = Vector3(12.2, 0.7, 0)
+script = ExtResource("3")
+layout = SubResource("pile")
+rules = SubResource("deck_rules")
+preview_count = 1
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Flash" type="ColorRect" parent="UI"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.9, 0.1, 0.05, 0)
+
+[node name="Panel" type="VBoxContainer" parent="UI"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 132.0
+offset_bottom = 80.0
+
+[node name="NewGame" type="Button" parent="UI/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "New game"
+
+[node name="Menu" type="Button" parent="UI/Panel"]
+layout_mode = 2
+focus_mode = 0
+text = "Menu"
+script = ExtResource("12")
+
+[node name="Stats" type="VBoxContainer" parent="UI"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -110.0
+offset_right = 264.0
+offset_bottom = -20.0
+
+[node name="Health" type="Label" parent="UI/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 30
+
+[node name="Energy" type="Label" parent="UI/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 0.75, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 30
+
+[node name="EndTurn" type="Button" parent="UI"]
+unique_name_in_owner = true
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -212.0
+offset_top = 70.0
+offset_right = -48.0
+offset_bottom = 126.0
+focus_mode = 0
+text = "End turn"
+theme_override_font_sizes/font_size = 24
+
+[node name="Message" type="Label" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -70.0
+offset_bottom = 30.0
+horizontal_alignment = 1
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 20
+theme_override_font_sizes/font_size = 72

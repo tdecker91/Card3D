@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://demo/playground.gd" id="1"]
 [ext_resource type="Script" path="res://addons/card_table_3d/card_table_3d.gd" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_pile_layout.gd" id="7"]
 [ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_row_layout.gd" id="8"]
 [ext_resource type="Script" path="res://addons/card_table_3d/layouts/card_cascade_layout.gd" id="9"]
+[ext_resource type="Script" path="res://games/menu_button.gd" id="10"]
 
 [sub_resource type="Environment" id="environment"]
 background_mode = 1
@@ -57,6 +58,7 @@ capacity = 5
 
 [sub_resource type="Resource" id="column_rules"]
 script = ExtResource("5")
+allow_insert = false
 
 [node name="Playground" type="Node3D"]
 script = ExtResource("1")
@@ -166,3 +168,8 @@ text = "Sort hand"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Gather and shuffle"
+
+[node name="Menu" type="Button" parent="UI/Panel/Settings"]
+layout_mode = 2
+text = "Menu"
+script = ExtResource("10")
