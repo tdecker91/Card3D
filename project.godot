@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+
+config/name="Card Table 3D"
+run/main_scene="res://demo/playground.tscn"
+config/features=PackedStringArray("4.5")
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

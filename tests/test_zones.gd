@@ -1,0 +1,195 @@
+extends "res://tests/test_case.gd"
+## Zones and cards used from code, without the player.
+
+const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
+
+var _log: PackedStringArray = []
+
+
+func _record(zone: CardZone3D) -> void:
+	zone.cards_added.connect(
+		func(move): _log.append("%s+%s@%d" % [zone.name, names_of(move.cards), move.to_index])
+	)
+	zone.cards_removed.connect(func(move): _log.append("%s-%s" % [zone.name, names_of(move.cards)]))
+	zone.cards_reordered.connect(
+		func(move): _log.append("%s~%s@%d" % [zone.name, names_of(move.cards), move.to_index])
+	)
+
+
+func test_move_several_at_once() -> void:
+	_record(hand)
+	_record(pile)
+	var cards: Array[CardNode3D] = [hand.cards[3], hand.cards[1]]
+	pile.add_cards(cards)
+	check(names(hand), "ACE", "hand")
+	check(names(pile), "DB", "pile keeps the given order")
+	check(_log, PackedStringArray(["Hand-DB", "Pile+DB@0"]), "signals")
+	check(pile.cards[0].get_parent(), pile, "parent")
+
+
+func test_reorder_and_set_order() -> void:
+	_record(hand)
+	hand.add_card(hand.cards[0], 2)
+	check(names(hand), "BCADE", "index does not count the moved card")
+	var reversed := hand.cards
+	reversed.reverse()
+	check(hand.set_order(reversed), true, "set_order")
+	check(names(hand), "EDACB", "reversed")
+	check(_log, PackedStringArray(["Hand~A@2", "Hand~EDACB@0"]), "signals")
+	hand.set_order(hand.cards)
+	check(_log.size(), 2, "no signal when nothing changes")
+
+
+func test_invalid_moves_change_nothing() -> void:
+	_record(hand)
+	_record(pile)
+	var a := hand.cards[0]
+	var twice: Array[CardNode3D] = [a, a]
+	var one_bad: Array[CardNode3D] = [a, null]
+	var just_a: Array[CardNode3D] = [a]
+	var repeated: Array[CardNode3D] = [a, a, a, a, a]
+	check(pile.add_card(a, 1), false, "index too high")
+	check(pile.add_card(a, -2), false, "negative index")
+	check(pile.add_card(null), false, "null")
+	check(pile.add_cards(twice), false, "twice")
+	check(pile.add_cards(one_bad), false, "one good, one bad")
+	check(pile.remove_cards(just_a), false, "remove a stranger")
+	check(hand.set_order(just_a), false, "incomplete order")
+	check(hand.set_order(repeated), false, "repeated order")
+	check(names(hand), "ABCDE", "hand")
+	check(names(pile), "", "pile")
+	check(_log.size(), 0, "signals")
+
+
+func test_handlers_may_free_or_move() -> void:
+	pile.cards_added.connect(
+		func(move):
+			for card in move.cards:
+				card.free()
+	)
+	pile.add_cards(hand.cards.slice(0, 2))
+	check(names(hand), "CDE", "hand")
+	check(names(pile), "", "freed in the handler")
+
+	var discard := new_zone("Discard", Vector3(8, 0, 0))
+	table.add_child(discard)
+	var middle := new_zone("Middle", Vector3(-8, 0, 0))
+	table.add_child(middle)
+	middle.cards_added.connect(func(move): discard.add_cards(move.cards))
+	middle.add_card(hand.cards[0])
+	check(names(middle) + "/" + names(discard), "/C", "moved on in the handler")
+
+
+func test_lost_cards_close_the_gap() -> void:
+	_record(hand)
+	hand.cards[1].queue_free()
+	await frames(2)
+	check(names(hand), "ACDE", "freed")
+	hand.cards[0].reparent(self)
+	await frames(1)
+	check(names(hand), "CDE", "given another parent")
+	check(_log.size(), 2, "signals")
+
+
+func test_remove_and_clear() -> void:
+	var a := hand.cards[0]
+	var place := a.global_position
+	var just_a: Array[CardNode3D] = [a]
+	check(hand.remove_cards(just_a), true, "removed")
+	check(a.zone, null, "zone")
+	check(a.get_parent(), null, "parent")
+	check_near(a.position, place, 0.01, "keeps its place in the world")
+	hand.clear()
+	check(names(hand), "", "cleared")
+	a.free()
+
+
+func test_cards_fly_from_where_they_are() -> void:
+	var a := hand.cards[0]
+	var before := a.global_position
+	pile.rotation = Vector3(-1.0, 0.4, 0.2)
+	pile.scale = Vector3.ONE * 1.5
+	pile.add_card(a)
+	check_near(pile.global_transform * a._spring.value, before, 0.01, "starts where it was")
+	await settle()
+	check_near(a.global_position, pile.global_position, 0.01, "arrives")
+
+	var placed := new_card("X")
+	placed.position = Vector3(5, 5, 5)
+	hand.add_card(placed)
+	check_near(hand.global_transform * placed._spring.value, Vector3(5, 5, 5), 0.01, "with a place")
+	var plain := new_card("Y")
+	hand.add_card(plain)
+	check_near(plain.position, hand._slots[5].origin, 0.01, "new card without one")
+
+
+func test_settled_once_per_trip() -> void:
+	var count := [0]
+	var a := hand.cards[0]
+	a.settled.connect(func(_card): count[0] += 1)
+	pile.add_card(a)
+	await settle()
+	check(count[0], 1, "settled")
+	check(a.is_processing(), false, "asleep")
+	pile.settle_time = 0.0
+	pile.layout = CardPileLayout.new()
+	hand.add_card(a)
+	pile.add_card(a)
+	await frames(2)
+	check_near(a.global_position, pile.global_position, 0.001, "instant")
+
+
+func test_stagger() -> void:
+	pile.add_cards(hand.cards, -1, 0.15)
+	await get_tree().create_timer(0.1).timeout
+	var waiting := pile.cards.filter(func(card): return card._delay > 0.0)
+	check(waiting.size(), 4, "cards still waiting")
+
+
+func test_flip() -> void:
+	var a := hand.cards[0]
+	a.face_up = false
+	await settle()
+	check(a.global_basis.z.dot(Vector3.BACK) < -0.99, true, "shows its back")
+	a.face_up = true
+	a.snap_to_target()
+	check(a.global_basis.z.dot(Vector3.BACK) > 0.99, true, "snaps to its front")
+	var down := new_card("X")
+	down.face_up = false
+	hand.add_card(down)
+	check(down.global_basis.z.dot(Vector3.BACK) < -0.99, true, "starts on its back")
+
+
+func test_layout_changes_move_cards() -> void:
+	var layout := CardRowLayout.new()
+	hand.layout = layout
+	layout.gap = 2.0
+	await settle()
+	check_near(hand.cards[4].position, Vector3(8.75, 0, 0.04), 0.01, "wider, up to max_width")
+	layout.max_width = 1.0  # narrower than one card
+	await settle()
+	check(hand.cards[4].position.is_finite(), true, "too narrow")
+
+
+func test_zone_outside_the_tree() -> void:
+	var zone := new_zone("Later", Vector3(0, 0, 0))
+	zone.add_card(new_card("X"))
+	zone.add_card(new_card("Y"))
+	table.add_child(zone)
+	await frames(1)
+	check(names(zone), "XY", "cards")
+	check_near(zone.cards[0].position, Vector3(-1.5, 0, 0), 0.01, "in place")
+
+
+func test_spring_is_the_same_at_any_frame_rate() -> void:
+	var ends: Array[Vector3] = []
+	for fps: int in [24, 60, 144]:
+		var spring := Spring.new()
+		var highest := 0.0
+		for i in fps:
+			spring.advance(Vector3.RIGHT, 0.5, 0.08, 1.0 / fps)
+			highest = maxf(highest, spring.value.x)
+			if (i + 1) * 4 == fps:
+				ends.append(spring.value)
+		check(highest > 1.06 and highest < 1.085, true, "overshoot at %d fps, %f" % [fps, highest])
+	check_near(ends[0], ends[2], 0.001, "same place after a quarter of a second")
