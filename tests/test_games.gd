@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
 ## Plays the example games through the library, the way a player would.
 
+const CardTable := preload("res://games/card_table/card_table.gd")
 const Solitaire := preload("res://games/solitaire/solitaire.gd")
 const Battle := preload("res://games/battle/battle.gd")
 const Online := preload("res://games/online/online.gd")
@@ -8,6 +9,41 @@ const Playground := preload("res://demo/playground.gd")
 const PlayingCard := preload("res://demo/playing_card.gd")
 const Cards := preload("res://games/battle/cards.gd")
 const CreatureCard := preload("res://games/battle/creature_card.gd")
+
+
+func test_card_table_draws_plays_and_takes_back() -> void:
+	var game: CardTable = load("res://games/card_table/card_table.tscn").instantiate()
+	add_child(game)
+	camera = game.get_node("Camera3D")
+	camera.make_current()
+	await settle()
+	for i in 3:
+		click(on_screen(game.deck.global_position))
+	await settle()
+	check(game.hand.cards.size(), 3, "a click on the deck draws")
+	check(game.hand.cards.all(func(card): return card.face_up), true, "face up")
+
+	var card := game.hand.cards[0]
+	click(over(card))
+	check(card.zone, game.played, "a click plays a card")
+	await settle()
+	click(over(card))
+	check(card.zone, game.hand, "another click takes it back")
+	await settle()
+	await drag_and_drop(over(card), on_screen(game.played.global_position))
+	check(card.zone, game.played, "dragging works too")
+
+	for i in 4:
+		game.change_layouts()
+	check(game.hand.layout is CardFanLayout, true, "back to a fan")
+	for i in 60:
+		game.draw_card()
+		game.play_random_card()
+	check(game.deck.cards.size(), 0, "the deck runs out")
+	check(game.hand.cards.size() + game.played.cards.size(), 52, "nothing is lost")
+	game.gather()
+	check(game.deck.cards.size(), 52, "all back")
+	check(game.deck.cards.any(func(any_card): return any_card.face_up), false, "face down")
 
 
 func test_solitaire_deals_the_right_columns() -> void:
