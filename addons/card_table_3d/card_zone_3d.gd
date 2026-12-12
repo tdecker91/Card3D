@@ -1,8 +1,12 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_zone_3d.svg")
 class_name CardZone3D
 extends Node3D
 ## An ordered group of cards: a hand, a pile, a row or a single slot.
 ##
 ## [member layout] decides where the cards sit and [member rules] what the player may do with them.
+## Cards placed inside a zone in the editor are in it when the game starts, in the same order.
+## [br][br]
 ## A zone works on its own from code. Put it anywhere under a [CardTable3D] to let the player hover,
 ## click and drag the cards.
 ## [br][br]
@@ -13,11 +17,12 @@ extends Node3D
 signal cards_added(move: CardMove)
 ## Cards left, or were freed.
 signal cards_removed(move: CardMove)
+## Cards changed their order inside the zone.
 signal cards_reordered(move: CardMove)
 ## The player clicked the zone or a card in it. Also emitted when the zone is empty.
 signal clicked(zone: CardZone3D)
 
-const _DEFAULT_CARD_SIZE := Vector2(2.5, 3.5)
+const ZonePreview := preload("res://addons/card_table_3d/internal/zone_preview.gd")
 
 static var _default_layout: CardZoneLayout
 static var _default_rules: CardZoneRules
@@ -30,21 +35,43 @@ static var _default_rules: CardZoneRules
 		layout = value
 		if layout:
 			layout.changed.connect(_refresh)
+		update_configuration_warnings()
 		_refresh()
 ## What the player may do here. Everything is allowed if empty.
 @export var rules: CardZoneRules
 
+## Size of the cards you are going to use. Only matters while there are none: for the drop area of
+## an empty zone, and the outlines in the editor.
+@export var card_size := Vector2(2.5, 3.5):
+	set(value):
+		card_size = value
+		_on_setting_changed()
+
 @export_group("Drop area")
 ## Size of the area that accepts dropped cards and clicks. Zero fits it to the cards.
-@export var drop_size := Vector2.ZERO
+@export var drop_size := Vector2.ZERO:
+	set(value):
+		drop_size = value
+		_on_setting_changed()
 ## Extra space around the cards, when the area is fitted to them.
-@export var drop_margin := 0.5
+@export var drop_margin := 0.5:
+	set(value):
+		drop_margin = value
+		_on_setting_changed()
 
 @export_group("Motion")
 ## Seconds for a card to arrive. 0 moves cards instantly.
 @export_range(0.0, 2.0, 0.01, "suffix:s") var settle_time := 0.25
 ## How far cards overshoot, as a fraction of the distance.
 @export_range(0.0, 0.5, 0.01) var bounce := 0.08
+
+@export_group("Editor")
+## How many card outlines to show in the editor, when no cards are placed in the zone. Has no effect
+## on the game.
+@export_range(0, 20, 1, "or_greater") var preview_count := 5:
+	set(value):
+		preview_count = maxi(value, 0)
+		_on_setting_changed()
 
 ## The cards, first to last. This is a copy: change the zone with its methods.
 var cards: Array[CardNode3D]:
@@ -57,19 +84,24 @@ var _shown: Array[CardNode3D] = []  # order displayed during a drag, with gaps f
 var _shown_slots: Array[Transform3D] = []
 var _is_previewing := false
 var _is_dying := false
-var _card_size := _DEFAULT_CARD_SIZE
+var _last_card_size := Vector2.ZERO  # so that the drop area fits once the zone is empty again
 var _table: CardTable3D
+var _editor_preview: ZonePreview
+var _is_preview_queued := false
 
 
 func _notification(what: int) -> void:
+	if Engine.is_editor_hint():
+		_notification_in_editor(what)
+		return
+
 	match what:
 		NOTIFICATION_ENTER_TREE:
-			var node := get_parent()
-			while node and not node is CardTable3D:
-				node = node.get_parent()
-			if node:
-				_table = node
+			_table = _find_table()
+			if _table:
 				_table.add_zone(self)
+		NOTIFICATION_READY:
+			_adopt_cards()
 		NOTIFICATION_EXIT_TREE:
 			if is_instance_valid(_table):
 				_table.remove_zone(self)
@@ -78,6 +110,69 @@ func _notification(what: int) -> void:
 			_is_dying = true
 
 
+## In the editor a zone only shows where things will be. It moves nothing, so that opening a scene
+## never changes it.
+func _notification_in_editor(what: int) -> void:
+	match what:
+		NOTIFICATION_ENTER_TREE:
+			set_notify_transform(true)  # for the warning about scale
+			_on_setting_changed()
+			_update_table_warnings()
+		NOTIFICATION_EXIT_TREE:
+			_update_table_warnings()
+		NOTIFICATION_CHILD_ORDER_CHANGED:
+			_queue_editor_preview()
+		NOTIFICATION_TRANSFORM_CHANGED:
+			update_configuration_warnings()
+
+
+func _get_configuration_warnings() -> PackedStringArray:
+	var warnings: PackedStringArray = []
+	if not layout:
+		warnings.append(
+			"There is no layout, so the cards will be in a row. Choose one in the inspector."
+		)
+	elif not _can_preview(layout):
+		warnings.append(
+			(
+				"The layout's script does not start with @tool, so the editor cannot show where the"
+				+ " cards will be. It still works in the game."
+			)
+		)
+	if card_size.x <= 0.0 or card_size.y <= 0.0:
+		warnings.append("Card Size must be larger than zero.")
+	if drop_size != Vector2.ZERO and (drop_size.x <= 0.0 or drop_size.y <= 0.0):
+		warnings.append(
+			(
+				"Drop Size needs both a width and a height, or nothing can be dropped here."
+				+ " Set both to zero to fit it to the cards."
+			)
+		)
+
+	var zone_scale := global_basis.get_scale() if is_inside_tree() else scale
+	if (
+		not is_equal_approx(zone_scale.x, zone_scale.y)
+		or not is_equal_approx(zone_scale.y, zone_scale.z)
+	):
+		warnings.append(
+			(
+				"The zone is stretched, by its own scale or a parent's, so cards will bend as they"
+				+ " turn. Use the same scale for x, y and z."
+			)
+		)
+
+	var is_scene_root := is_inside_tree() and get_tree().edited_scene_root == self
+	if is_inside_tree() and not is_scene_root and not _find_table():
+		warnings.append(
+			(
+				"The zone is not below a CardTable3D, so the player cannot hover, click or drag its"
+				+ " cards. That is fine if code calls the table's add_zone(), or moves the cards."
+			)
+		)
+	return warnings
+
+
+## Adds one card. See [method add_cards].
 func add_card(card: CardNode3D, index: int = -1) -> bool:
 	return add_cards([card], index)
 
@@ -223,6 +318,28 @@ func _are_cards_valid(list: Array[CardNode3D]) -> bool:
 	return true
 
 
+func _find_table() -> CardTable3D:
+	var node := get_parent()
+	while node and not node is CardTable3D:
+		node = node.get_parent()
+	return node
+
+
+## Takes in the cards that were placed here in the editor.
+func _adopt_cards() -> void:
+	var placed := _get_placed_cards().filter(func(card): return card._zone == null)
+	if not placed.is_empty():
+		add_cards(placed)
+
+
+func _get_placed_cards() -> Array[CardNode3D]:
+	var result: Array[CardNode3D] = []
+	for child in get_children():
+		if child is CardNode3D:
+			result.append(child)
+	return result
+
+
 func _get_layout() -> CardZoneLayout:
 	if layout:
 		return layout
@@ -282,8 +399,12 @@ func _end_preview() -> void:
 
 
 func _refresh() -> void:
+	if Engine.is_editor_hint():
+		_queue_editor_preview()
+		return
+
 	if not _cards.is_empty():
-		_card_size = _cards[0].size
+		_last_card_size = _cards[0].size
 	_slots = _get_slots_for(_cards)
 
 	var order := _cards
@@ -316,7 +437,8 @@ func _get_drop_rect() -> Rect2:
 	if drop_size != Vector2.ZERO:
 		return Rect2(-drop_size / 2.0, drop_size)
 
-	var rect := Rect2(-_card_size / 2.0, _card_size)
+	var empty_size := _last_card_size if _last_card_size != Vector2.ZERO else card_size
+	var rect := Rect2(-empty_size / 2.0, empty_size)
 	rect = _expand_rect(rect, _cards, _slots)
 	if _is_previewing:
 		rect = _expand_rect(rect, _shown, _shown_slots)
@@ -330,3 +452,58 @@ static func _expand_rect(rect: Rect2, order: Array[CardNode3D], slots: Array[Tra
 			var point: Vector3 = slots[i] * Vector3(corner.x, corner.y, 0.0)
 			rect = rect.expand(Vector2(point.x, point.y))
 	return rect
+
+
+func _on_setting_changed() -> void:
+	if Engine.is_editor_hint():
+		update_configuration_warnings()
+		_queue_editor_preview()
+
+
+func _update_table_warnings() -> void:
+	var table := _find_table()
+	if table:
+		table.update_configuration_warnings.call_deferred()
+
+
+func _queue_editor_preview() -> void:
+	if not _is_preview_queued:
+		_is_preview_queued = true
+		_update_editor_preview.call_deferred()
+
+
+## Draws where cards will be. The outlines are an internal node, which is not saved with the scene.
+func _update_editor_preview() -> void:
+	_is_preview_queued = false
+	if not is_inside_tree():
+		return
+	if not _editor_preview:
+		_editor_preview = ZonePreview.new()
+		add_child(_editor_preview, false, Node.INTERNAL_MODE_BACK)
+
+	var count := _get_placed_cards().size()
+	if count == 0:
+		count = preview_count
+	var examples: Array[CardNode3D] = []
+	if _can_preview(_get_layout()):
+		for i in count:
+			var example := CardNode3D.new()
+			example.size = card_size
+			examples.append(example)
+	var slots: Array[Transform3D] = []
+	if not examples.is_empty():
+		slots = _get_slots_for(examples)
+
+	var drop_area := Rect2(-drop_size / 2.0, drop_size)
+	if drop_size == Vector2.ZERO:
+		drop_area = Rect2(-card_size / 2.0, card_size)
+		drop_area = _expand_rect(drop_area, examples, slots).grow(drop_margin)
+	_editor_preview.draw(slots, card_size, drop_area)
+	for example in examples:
+		example.free()
+
+
+## The editor can only run scripts that are marked with @tool.
+static func _can_preview(some_layout: CardZoneLayout) -> bool:
+	var script: Script = some_layout.get_script()
+	return script.is_tool()

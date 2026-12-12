@@ -1,3 +1,5 @@
+@tool
+@icon("res://addons/card_table_3d/icons/card_zone_layout.svg")
 @abstract class_name CardZoneLayout
 extends Resource
 ## Decides where the cards in a zone sit.
@@ -5,6 +7,8 @@ extends Resource
 ## Extend this and write [method get_slots] to make your own arrangement. Call
 ## [method Resource.emit_changed] in the setters of your settings, so that changing them moves the
 ## cards. Hold settings only: one layout can be shared by several zones.
+## [br][br]
+## Put [code]@tool[/code] at the top of your script to see the places in the editor too.
 
 ## Distance between one card and the next towards the player, so that later cards are on top.
 @export var depth_step := 0.01:
