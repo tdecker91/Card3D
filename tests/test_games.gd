@@ -3,6 +3,7 @@ extends "res://tests/test_case.gd"
 
 const Solitaire := preload("res://games/solitaire/solitaire.gd")
 const Battle := preload("res://games/battle/battle.gd")
+const Online := preload("res://games/online/online.gd")
 const PlayingCard := preload("res://demo/playing_card.gd")
 const Cards := preload("res://games/battle/cards.gd")
 const CreatureCard := preload("res://games/battle/creature_card.gd")
@@ -186,6 +187,77 @@ func test_battle_is_easy_to_win_but_can_be_lost() -> void:
 	while not idle.is_over and idle.turn < 60:
 		idle.end_turn()
 	check(idle.player_health <= 0, true, "doing nothing loses")
+
+
+## Whole games against the pretend server, in both modes. The table must always agree with it.
+func test_online_games_stay_in_step_with_the_server() -> void:
+	var refused := {"count": 0}
+	for game_seed in 20:
+		var game := _open_online(game_seed, game_seed % 2 == 0)
+		game.server.refuse_chance = 0.3
+		game.server.received.connect(func(message): refused.count += int(message.type == "refused"))
+		var moves := 0
+		while not game.is_over and moves < 300:
+			moves += 1
+			var fitting := game.hand.cards.filter(
+				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+			)
+			if fitting.is_empty():
+				game.draw_card()
+			else:
+				check(game.table.pick_up(fitting[0]), true, "pick up")
+				game.table.drop_on(game.discard)
+			_check_online(game)
+		check(game.is_over, true, "the game ends")
+		game.free()
+	if refused.count < 20:
+		failures.append("only %d moves were refused, so this tested little" % refused.count)
+
+
+func test_online_ask_first_waits_and_act_first_does_not() -> void:
+	for ask_first: bool in [true, false]:
+		var game := _open_online(3, ask_first)
+		game.server.delay = 0.2
+		game.server.thinking_time = 5.0
+		for refuse: bool in [true, false]:
+			game.server.refuse_chance = 1.0 if refuse else 0.0
+			var fitting := game.hand.cards.filter(
+				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+			)
+			var size_before := game.hand.cards.size()
+			game.table.pick_up(fitting[0])
+			game.table.drop_on(game.discard)
+			var done := 0 if ask_first else 1
+			check(game.hand.cards.size(), size_before - done, "hand before the answer")
+			check(fitting[0].is_asking, true, "shown as waiting")
+			await get_tree().create_timer(0.35).timeout
+			check(game.hand.cards.size(), size_before - int(not refuse), "hand after the answer")
+			check(fitting[0].is_asking, false, "no longer waiting")
+			_check_online(game)
+		game.free()
+
+
+func _check_online(game: Online) -> void:
+	var mine := game.hand.cards.map(func(card): return card.id)
+	mine.sort()
+	var expected := Array(game.server.hands[0])
+	expected.sort()
+	check(mine, expected, "my hand")
+	check(game.other_hand.cards.size(), game.server.hands[1].size(), "the other hand")
+	check(game.deck.cards.size(), game.server.deck.size(), "deck")
+	check(game.discard.cards.map(func(card): return card.id), Array(game.server.discard), "discard")
+	for card in game.other_hand.cards + game.deck.cards:
+		check(card.id, -1, "cards I may not know")
+
+
+func _open_online(game_seed: int, ask_first: bool) -> Online:
+	seed(game_seed)
+	var game: Online = load("res://games/online/online.tscn").instantiate()
+	game.get_node("%Delay").value = 0.0
+	game.get_node("%AskFirst").button_pressed = ask_first
+	game.get_node("PretendServer").thinking_time = 0.0
+	add_child(game)
+	return game
 
 
 func _count_wins(has_plan: bool) -> int:

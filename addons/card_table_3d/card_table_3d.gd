@@ -9,6 +9,8 @@ extends Node3D
 ## [br][br]
 ## Nothing changes until a drag is dropped: held cards stay in their zone, and the gap is a preview.
 ## Signals are emitted when the drag is completely over, so handlers may free or move the cards.
+## [br][br]
+## In an online game, turn on [member confirm_moves] to let a server decide about every drop.
 
 ## The player picked cards up.
 signal drag_started(cards: Array[CardNode3D])
@@ -17,11 +19,17 @@ signal drag_started(cards: Array[CardNode3D])
 signal drag_ended(cards: Array[CardNode3D])
 ## The player moved cards to another zone, or to another place in the same one.
 signal cards_moved(move: CardMove)
-## The player dropped cards on another zone, and the rules said no. The cards are on their way back.
+## The player dropped cards on another zone, and the rules or [method reject_move] said no. The
+## cards are on their way back.
 signal drop_rejected(move: CardMove)
+## With [member confirm_moves], the player wants to make this move. Answer now or later with
+## [method confirm_move] or [method reject_move].
+signal move_requested(move: CardMove)
 
 enum State { IDLE, PRESSED, DRAGGING }
 
+## For [method confirm_move]: the place where the cards are shown.
+const AS_SHOWN := -2
 const _MOUSE := -1
 const _NO_POINTER := -2  # picked up from code
 
@@ -31,6 +39,10 @@ const _NO_POINTER := -2  # picked up from code
 @export_range(0.0, 50.0, 1.0, "suffix:px") var drag_threshold := 10.0
 ## How far held cards float above the zone.
 @export var drag_height := 1.0
+## Dropped cards wait for an answer, for games where a server decides. They stay where they were
+## dropped, but the zones do not change until you call [method confirm_move]. The player can go on
+## with other cards.
+@export var confirm_moves := false
 
 @export_group("Tilt")
 ## How much held cards lean into the movement, in degrees for each unit per second.
@@ -39,6 +51,7 @@ const _NO_POINTER := -2  # picked up from code
 @export_range(0.0, 80.0, 1.0, "suffix:°") var max_tilt := 35.0
 
 var _zones: Array[CardZone3D] = []
+var _waiting: Array[CardMove] = []  # dropped but not answered yet, oldest first
 
 var _state := State.IDLE
 var _pointer := _MOUSE  # or the index of a finger
@@ -178,7 +191,10 @@ func remove_zone(zone: CardZone3D) -> void:
 	if not _zones.has(zone):
 		return
 	_zones.erase(zone)
+	_forget_broken_moves()
 	zone._table = null
+	if zone.is_inside_tree() and not zone.is_queued_for_deletion():
+		zone._refresh()
 	if _hovered and _hovered._zone == zone:
 		_set_hovered(null)
 	if _source == zone:
@@ -245,8 +261,41 @@ func drop_on(zone: CardZone3D, index: int = -1) -> bool:
 	return _drop()
 
 
+## Makes a move that [signal move_requested] asked for, and puts the cards where they are shown.
+## Pass an [param index] as in [method CardZone3D.add_cards] if the server decided on another place.
+## [br][br]
+## Returns false if the move is no longer possible, because the cards or zones are gone, or code
+## moved the cards.
+func confirm_move(move: CardMove, index: int = AS_SHOWN) -> bool:
+	_forget_broken_moves()
+	if not _waiting.has(move):
+		return false
+	var place := _to_real_index(move.to_zone, move.to_zone._view, move.cards)
+	_stop_waiting(move)
+	_count_from_indices(move)
+	move.to_index = place if index == AS_SHOWN else index
+	var is_made := move.to_zone._place(move.cards, move.to_index, 0.0, true)
+	if is_made:
+		cards_moved.emit(move)
+	return is_made
+
+
+## Sends the cards of a move that [signal move_requested] asked for back home.
+func reject_move(move: CardMove) -> void:
+	_forget_broken_moves()
+	if not _waiting.has(move):
+		return
+	_stop_waiting(move)
+	move.from_zone._refresh()
+	if move.to_zone != move.from_zone:
+		move.to_zone._refresh()
+		drop_rejected.emit(move)
+
+
 func _press_pointer(at: Vector2, pointer: int) -> void:
 	var hit := _find_card(at)
+	if hit and not hit.card:
+		return  # a waiting card
 	var zone: CardZone3D = hit.card._zone if hit else _find_zone(at)
 	if not zone:
 		return
@@ -287,7 +336,7 @@ func _release_pointer(at: Vector2) -> void:
 
 func _start_drag() -> bool:
 	var cards := _source._get_rules().get_dragged_cards(_pressed_card, _source)
-	if cards.is_empty():
+	if cards.is_empty() or _pressed_card._is_waiting:
 		return false
 	for card in cards:
 		if not is_instance_valid(card) or card._zone != _source:
@@ -298,13 +347,15 @@ func _start_drag() -> bool:
 				)
 			)
 			return false
+		if card._is_waiting:
+			return false
 
 	_set_hovered(null)
 	_state = State.DRAGGING
 	_held = cards.duplicate()
-	var grabbed := _source._slots[_source._cards.find(_pressed_card)]
+	var grabbed := _source._slots[_source._view.find(_pressed_card)]
 	for card in _held:
-		_held_poses.append(grabbed.affine_inverse() * _source._slots[_source._cards.find(card)])
+		_held_poses.append(grabbed.affine_inverse() * _source._slots[_source._view.find(card)])
 		card._set_held(true)
 	_last_hold = _source.global_transform * grabbed.origin
 
@@ -322,14 +373,21 @@ func _drop() -> bool:
 
 	var move := _describe_move(zone, index)
 	var is_allowed := _is_allowed(move)
-	var is_change := _with_held(zone, index) != zone._cards
+	var view := _with_held(zone, index)
+	var is_change := view != zone._view
 	var cards := _end_gesture()
 	# Rules are the game's code, so check that they left the cards alone
 	if cards != move.cards or not is_instance_valid(zone):
 		is_allowed = false
 
-	if is_allowed and is_change:
-		is_allowed = zone._place(cards, index, 0.0, true)
+	if is_allowed and is_change and confirm_moves:
+		_start_waiting(move)
+		move_requested.emit(move)
+	elif is_allowed and is_change:
+		if not _waiting.is_empty():  # confirm_moves was turned off in the meantime
+			move.to_index = _to_real_index(zone, view, cards)
+			_count_from_indices(move)
+		is_allowed = zone._place(cards, move.to_index, 0.0, true)
 		if is_allowed:
 			cards_moved.emit(move)
 	elif not is_allowed and zone != source:
@@ -355,6 +413,75 @@ func _end_gesture() -> Array[CardNode3D]:
 	_target = null
 	_target_index = -1
 	return cards
+
+
+func _start_waiting(move: CardMove) -> void:
+	move._cards_before = move.to_zone._view.filter(func(card): return not move.cards.has(card))
+	move._cards_before.resize(move.to_index)
+	_waiting.append(move)
+	for card in move.cards:
+		card._is_waiting = true
+	move.from_zone._refresh()
+	if move.to_zone != move.from_zone:
+		move.to_zone._refresh()
+
+
+func _stop_waiting(move: CardMove) -> void:
+	_waiting.erase(move)
+	for card in move.cards:
+		if is_instance_valid(card):
+			card._is_waiting = false
+	_must_ask_again = true
+
+
+## Ends waiting moves that cannot be made any more, and sends what is left of their cards home.
+func _forget_broken_moves() -> void:
+	for move: CardMove in _waiting.duplicate():
+		var are_zones_here := _zones.has(move.from_zone) and _zones.has(move.to_zone)
+		var are_cards_here := move.cards.all(
+			func(card):
+				return (
+					is_instance_valid(card)
+					and not card.is_queued_for_deletion()
+					and card._zone == move.from_zone
+				)
+		)
+		if are_zones_here and are_cards_here:
+			continue
+		_stop_waiting(move)
+		for zone: Variant in [move.from_zone, move.to_zone]:
+			if is_instance_valid(zone) and _zones.has(zone):
+				zone._refresh()
+
+
+## The cards of a zone, as if all waiting moves were confirmed.
+func _get_view(zone: CardZone3D) -> Array[CardNode3D]:
+	var view: Array[CardNode3D] = zone._cards.filter(func(card): return not card._is_waiting)
+	for move in _waiting:
+		if move.to_zone != zone:
+			continue
+		# Right after the cards it was dropped behind, whatever else has changed since
+		var at := view.size()
+		while at > 0 and not move._cards_before.has(view[at - 1]):
+			at -= 1
+		for i in move.cards.size():
+			view.insert(at + i, move.cards[i])
+	return view
+
+
+## Where the moving cards in [param view] go among the cards that are really in the zone.
+func _to_real_index(zone: CardZone3D, view: Array[CardNode3D], moving: Array[CardNode3D]) -> int:
+	var others := zone._cards.filter(func(card): return not moving.has(card))
+	for i in range(view.find(moving[0]) - 1, -1, -1):
+		if not view[i]._is_waiting:
+			return others.find(view[i]) + 1
+	return 0
+
+
+func _count_from_indices(move: CardMove) -> void:
+	move.from_indices.clear()
+	for card in move.cards:
+		move.from_indices.append(move.from_zone._cards.find(card))
 
 
 ## Called by zones whenever their cards change.
@@ -431,7 +558,7 @@ func _describe_move(zone: CardZone3D, index: int) -> CardMove:
 	move.cards = _held.duplicate()
 	move.from_zone = _source
 	for card in _held:
-		move.from_indices.append(_source._cards.find(card))
+		move.from_indices.append(_source._view.find(card))
 	move.to_zone = zone
 	move.to_index = index
 	move.by_player = true
@@ -439,7 +566,7 @@ func _describe_move(zone: CardZone3D, index: int) -> CardMove:
 
 
 func _without_held(zone: CardZone3D) -> Array[CardNode3D]:
-	return zone._cards.filter(func(card): return not _held.has(card))
+	return zone._view.filter(func(card): return not _held.has(card))
 
 
 func _with_held(zone: CardZone3D, index: int) -> Array[CardNode3D]:
@@ -467,7 +594,7 @@ func _hold_cards(delta: float) -> void:
 	var plane := _get_hold_plane()
 	var goal := _last_hold
 	if _pointer == _NO_POINTER:
-		goal = plane * _source._slots[_source._cards.find(_pressed_card)].origin
+		goal = plane * _source._slots[_source._view.find(_pressed_card)].origin
 	else:
 		var ray := _get_ray(_pointer_position)
 		var depth: Variant = _hit_distance(ray, plane) if ray else null
@@ -494,7 +621,8 @@ func _get_hold_plane() -> Transform3D:
 
 
 ## Returns the card nearest to the camera as "card", and where it was hit as "offset". Empty if
-## there is none. Cards are tested where they rest, so one that lifts on hover does not slip away.
+## there is none, and with a null card for one that is waiting. Cards are tested where they rest, so
+## one that lifts on hover does not slip away.
 func _find_card(at: Vector2) -> Dictionary:
 	var ray := _get_ray(at)
 	var result := {}
@@ -502,8 +630,8 @@ func _find_card(at: Vector2) -> Dictionary:
 	for zone in _zones:
 		if ray.is_empty() or not zone.is_visible_in_tree():
 			continue
-		for i in zone._cards.size():
-			var card := zone._cards[i]
+		for i in zone._view.size():
+			var card := zone._view[i]
 			var pose := zone.global_transform * zone._slots[i]
 			var distance: Variant = _hit_distance(ray, pose)
 			if distance == null or distance >= nearest or not card.visible:
@@ -511,7 +639,7 @@ func _find_card(at: Vector2) -> Dictionary:
 			var point: Vector3 = pose.affine_inverse() * (ray.origin + ray.direction * distance)
 			if absf(point.x) <= card.size.x / 2.0 and absf(point.y) <= card.size.y / 2.0:
 				nearest = distance
-				result = {"card": card, "offset": point}
+				result = {"card": null if card._is_waiting else card, "offset": point}
 	return result
 
 

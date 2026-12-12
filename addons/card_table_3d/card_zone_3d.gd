@@ -79,7 +79,8 @@ var cards: Array[CardNode3D]:
 		return _cards.duplicate()
 
 var _cards: Array[CardNode3D] = []
-var _slots: Array[Transform3D] = []  # where the cards rest when nothing is being dragged
+var _view: Array[CardNode3D] = []  # _cards, as if all waiting moves were confirmed
+var _slots: Array[Transform3D] = []  # where the cards in _view rest
 var _shown: Array[CardNode3D] = []  # order displayed during a drag, with gaps for held cards
 var _shown_slots: Array[Transform3D] = []
 var _is_previewing := false
@@ -358,6 +359,8 @@ func _get_rules() -> CardZoneRules:
 
 func _on_cards_changed() -> void:
 	_is_previewing = false
+	if _table:
+		_table._forget_broken_moves()
 	_refresh()
 	if _table:
 		_table._on_zone_changed()
@@ -405,17 +408,22 @@ func _refresh() -> void:
 
 	if not _cards.is_empty():
 		_last_card_size = _cards[0].size
-	_slots = _get_slots_for(_cards)
+	_view = _table._get_view(self) if _table else cards
+	_slots = _get_slots_for(_view)
 
-	var order := _cards
+	var order := _view
 	var slots := _slots
 	if _is_previewing:
 		_shown_slots = _get_slots_for(_shown)
 		order = _shown
 		slots = _shown_slots
 	for i in order.size():
-		if order[i]._zone == self:
-			order[i]._set_target(slots[i])
+		var card := order[i]
+		if card._zone == self:
+			card._set_target(slots[i])
+		elif card._is_waiting:
+			var to_own_zone := card._zone.global_transform.affine_inverse()
+			card._set_target(to_own_zone * global_transform * slots[i])
 
 
 func _get_slots_for(order: Array[CardNode3D]) -> Array[Transform3D]:
@@ -439,7 +447,7 @@ func _get_drop_rect() -> Rect2:
 
 	var empty_size := _last_card_size if _last_card_size != Vector2.ZERO else card_size
 	var rect := Rect2(-empty_size / 2.0, empty_size)
-	rect = _expand_rect(rect, _cards, _slots)
+	rect = _expand_rect(rect, _view, _slots)
 	if _is_previewing:
 		rect = _expand_rect(rect, _shown, _shown_slots)
 	return rect.grow(drop_margin)

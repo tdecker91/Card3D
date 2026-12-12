@@ -51,6 +51,7 @@ var _target := Transform3D.IDENTITY
 
 var _is_hovered := false
 var _is_held := false  # a drag is moving this card, so it ignores its target
+var _is_waiting := false  # dropped, and CardTable3D.confirm_moves has no answer yet
 var _is_travelling := false
 var _is_changing_parent := false
 var _appears_in_place := false  # new cards start in their slot instead of flying in
@@ -184,6 +185,7 @@ func _enter_zone(new_zone: CardZone3D, delay: float) -> void:
 		_spring.value = pose.origin
 		_spring.velocity = to_zone.basis * speed
 		_rotation = pose.basis.get_rotation_quaternion()
+		_write_transform()  # or it may be drawn once at its old place in the new zone
 	_delay = delay
 	_wake()
 
@@ -269,8 +271,10 @@ func _approach_target(delta: float) -> bool:
 	_spring.advance(goal, _zone.settle_time, _zone.bounce, delta)
 
 	# Rise over other cards at once, but sink among them gently and without bouncing through them.
-	_spring.value.z = maxf(goal.z, lerpf(depth, goal.z, _blend(_zone.settle_time, delta)))
-	_spring.velocity.z = 0.0
+	# A waiting card is shown in another zone, which may be at an angle, so it has no depth here.
+	if not _is_waiting:
+		_spring.value.z = maxf(goal.z, lerpf(depth, goal.z, _blend(_zone.settle_time, delta)))
+		_spring.velocity.z = 0.0
 
 	var rotation_goal := _target.basis.get_rotation_quaternion()
 	_rotation = _rotation.slerp(rotation_goal, _blend(_zone.settle_time, delta)).normalized()
