@@ -458,7 +458,7 @@ func _follow_moving_zones() -> void:
 		move._between_zones = between
 		for card in move.cards:
 			if is_instance_valid(card):
-				card._shift(change)
+				card._correct_for_zone_move(change)
 
 
 func _stop_waiting(move: CardMove) -> void:

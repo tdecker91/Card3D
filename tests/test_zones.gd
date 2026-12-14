@@ -142,7 +142,7 @@ func test_settled_once_per_trip() -> void:
 func test_stagger() -> void:
 	pile.add_cards(hand.cards, -1, 0.15)
 	await get_tree().create_timer(0.1).timeout
-	var waiting := pile.cards.filter(func(card): return card._delay > 0.0)
+	var waiting := pile.cards.filter(func(card): return card._time_until_move > 0.0)
 	check(waiting.size(), 4, "cards still waiting")
 
 

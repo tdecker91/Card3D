@@ -1,3 +1,4 @@
+#reviewed
 class_name CardMove
 extends RefCounted
 ## A record of cards changing place. Rules are asked about one before it happens, and signals report

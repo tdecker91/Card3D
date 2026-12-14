@@ -1,3 +1,4 @@
+#reviewed
 @tool
 extends MeshInstance3D
 ## Outlines of a zone's card places and drop area, shown only in the editor.
