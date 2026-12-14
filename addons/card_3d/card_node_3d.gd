@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/card_table_3d/icons/card_node_3d.svg")
+@icon("res://addons/card_3d/icons/card_node_3d.svg")
 class_name CardNode3D
 extends Node3D
 ## A card. Put your own meshes inside it, facing +Z, and add it to a [CardZone3D].
@@ -16,7 +16,7 @@ signal hover_changed(card: CardNode3D, hovered: bool)
 ## The card has arrived where its zone wants it.
 signal settled(card: CardNode3D)
 
-const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
+const Spring := preload("res://addons/card_3d/internal/card_spring.gd")
 
 ## Width and height of the card. Used to space cards out and to find the one under the mouse.
 @export var size := Vector2(2.5, 3.5):

@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/card_table_3d/icons/card_table_3d.svg")
+@icon("res://addons/card_3d/icons/card_table_3d.svg")
 class_name CardTable3D
 extends Node3D
 ## Lets the player hover, click and drag the cards in the [CardZone3D]s below it.

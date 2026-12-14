@@ -102,7 +102,7 @@ func test_everything_public_has_help() -> void:
 		"^(?:signal|(?:@export\\S*(?:\\([^)]*\\))? )?var|(?:@abstract )?func) ([a-z]\\w*)"
 	)
 	var count := 0
-	for folder in ["res://addons/card_table_3d", "res://addons/card_table_3d/layouts"]:
+	for folder in ["res://addons/card_3d", "res://addons/card_3d/layouts"]:
 		for file in DirAccess.get_files_at(folder):
 			if not file.ends_with(".gd"):
 				continue

@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/card_table_3d/icons/card_cascade_layout.svg")
+@icon("res://addons/card_3d/icons/card_cascade_layout.svg")
 class_name CardCascadeLayout
 extends CardZoneLayout
 ## Cards overlapping down a column, like a solitaire tableau. The first card stays put.
