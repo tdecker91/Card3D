@@ -22,5 +22,4 @@ var by_player: bool = false
 
 # From the drop until the move is made or refused. See CardTable3D.
 var _cards_before: Array[CardNode3D] = []  # what the cards were dropped behind
-var _between_zones := Transform3D.IDENTITY  # from the old zone to the new one
 var _is_postponed := false  # the game will answer later

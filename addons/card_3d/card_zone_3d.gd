@@ -438,8 +438,6 @@ func _refresh() -> void:
 
 	if not _cards.is_empty():
 		_last_card_size = _cards[0].size
-	if _table:
-		_table._follow_moving_zones()
 	_view = _table._get_view(self) if _table else cards
 	_slots = _get_slots_for(_view)
 

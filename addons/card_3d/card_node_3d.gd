@@ -224,17 +224,6 @@ func _set_target(target: Transform3D) -> void:
 	_wake()
 
 
-## For a card that was dropped on a new zone but is still a child of its old one, until the game
-## confirms the move. When either zone moves, this keeps the card in its place on the new zone.
-## [param change] is the correction, relative to the old zone.
-func _correct_for_zone_move(change: Transform3D) -> void:
-	_spring.value = change * _spring.value
-	_spring.velocity = change.basis * _spring.velocity
-	_rotation = (change.basis.get_rotation_quaternion() * _rotation).normalized()
-	_target = change * _target
-	_write_transform()
-
-
 func _set_hovered(value: bool) -> void:
 	if value == _is_hovered:
 		return

@@ -2,9 +2,9 @@
 extends RefCounted
 ## Moves a point smoothly to a destination, as if a spring were pulling it there.
 ##
-## Used to animate a card's position. Call [method advance] every frame with the place the card should
-## end up, then put the card at [member value]. The card speeds up, slows down as it arrives, and can
-## overshoot a little before it settles.
+## Used to animate a card's position. Call [method advance] every frame with the place the card
+## should end up, then put the card at [member value]. The card speeds up, slows down as it arrives,
+## and can overshoot a little before it settles.
 ##
 ## Unlike a [Tween], the destination can change at any moment. The card keeps its current speed and
 ## curves towards the new place. The motion is the same at any frame rate.

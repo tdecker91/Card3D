@@ -170,7 +170,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _advance(delta: float) -> void:
-	_follow_moving_zones()
 	if _state == State.DRAGGING:
 		_update_target()
 		if _state == State.DRAGGING:  # the game may have ended the drag
@@ -435,34 +434,13 @@ func _report_drag_ended() -> void:
 func _start_waiting(move: CardMove) -> void:
 	move._cards_before = move.to_zone._view.filter(func(card): return not move.cards.has(card))
 	move._cards_before.resize(move.to_index)
-	move._between_zones = (
-		move.from_zone.global_transform.affine_inverse() * move.to_zone.global_transform
-	)
 	_waiting.append(move)
 	move.from_zone._refresh()
 	if move.to_zone != move.from_zone:
 		move.to_zone._refresh()
 
 
-## A waiting card is still in its old zone, but must not go along when that zone moves.
-func _follow_moving_zones() -> void:
-	for move in _waiting:
-		var zones: Array = [move.from_zone, move.to_zone]
-		if not zones.all(func(zone): return is_instance_valid(zone) and zone.is_inside_tree()):
-			continue
-		var between := move.from_zone.global_transform.affine_inverse()
-		between *= move.to_zone.global_transform
-		if between.is_equal_approx(move._between_zones):
-			continue
-		var change := between * move._between_zones.affine_inverse()
-		move._between_zones = between
-		for card in move.cards:
-			if is_instance_valid(card):
-				card._correct_for_zone_move(change)
-
-
 func _stop_waiting(move: CardMove) -> void:
-	_follow_moving_zones()
 	_waiting.erase(move)
 	_must_ask_again = true
 
