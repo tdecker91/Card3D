@@ -497,6 +497,142 @@ func test_without_a_mouse() -> void:
 	check_idle("after")
 
 
+func test_zone_added_before_it_is_in_the_scene() -> void:
+	var outside := new_zone("Outside", Vector3.ZERO)
+	table.add_zone(outside)
+	add_child(outside)
+	await frames(1)
+	await drag_and_drop(over(hand.cards[0]), on_screen(Vector3.ZERO))
+	check(names(outside), "A", "works")
+	outside.queue_free()
+	await frames(2)
+	check(table._zones.size(), 2, "forgotten once it is freed")
+
+	var never_used := new_zone("Never", Vector3.ZERO)
+	table.add_zone(never_used)
+	never_used.free()
+	check(table._zones.size(), 2, "also if it was never in the scene")
+	move_mouse(over(hand.cards[0]))
+	await frames(2)
+	check(hand.cards[0]._is_hovered, true, "hover still works")
+
+
+func test_zone_on_a_card() -> void:
+	var card := hand.cards[2]
+	var slot := new_zone("Slot", Vector3(0, -0.5, 0.05))
+	slot.layout = CardPileLayout.new()
+	slot.drop_margin = 0.0
+	card.add_child(slot)
+	slot.add_card(new_card("X"))
+	pile.add_card(card)
+	await settle()
+	await drag_and_drop(over(hand.cards[0]), over(card, Vector3(0, -0.5, 0)))
+	check(names(slot), "XA", "cards can be dropped on it")
+
+	await settle()
+	await drag(over(card, Vector3(0, 1.6, 0)), on_screen(hand.global_position))
+	await settle()
+	check(shown(hand), "B_DE", "over the hand, not over itself")
+	release(on_screen(hand.global_position))
+	check(names(hand), "BCDE", "dropped")
+	check(names(slot), "XA", "with the cards on it")
+	table.pick_up(card)
+	check(table.drop_on(slot), false, "not on itself, from code either")
+
+
+func test_hover_ends_when_code_moves_the_card_away() -> void:
+	var away := new_zone("Away", Vector3(0, 0, 0))
+	add_child(away)
+	var log: PackedStringArray = []
+	for card in hand.cards:
+		card.hover_changed.connect(func(c, is_on): log.append("%s %s" % [c.name, is_on]))
+	var card := hand.cards[2]
+	move_mouse(over(card))
+	await settle()
+	away.add_card(card)
+	move_mouse(Vector2(5, 5))
+	await settle()
+	check(log, PackedStringArray(["C true", "C false"]), "to a zone without a table")
+	check_near(card.position, Vector3.ZERO, 0.01, "not lifted")
+	check_near(card.scale, Vector3.ONE, 0.01, "not enlarged")
+
+	log.clear()
+	card = hand.cards[0]
+	table.highlight(card)
+	await settle()
+	hand.remove_cards([card])
+	await frames(2)
+	check(log, PackedStringArray(["A true", "A false"]), "out of play")
+	away.add_card(card)
+	check_near(card.scale, Vector3.ONE, 0.01, "does not shrink as it comes back")
+
+
+func test_a_hovered_card_may_be_freed() -> void:
+	move_mouse(over(hand.cards[2]))
+	await frames(3)
+	hand.cards[2].free()
+	table.highlight(hand.cards[0])
+	await frames(2)
+	check(hand.cards[0]._is_hovered, true, "highlight goes on to the next")
+	hand.cards[0].queue_free()
+	await frames(3)
+	move_mouse(over(hand.cards[1]))
+	await frames(2)
+	check(hand.cards[1]._is_hovered, true, "and the mouse too")
+
+
+func test_grip_between_zones_of_different_scale() -> void:
+	hand.scale = Vector3.ONE * 0.4
+	hand.rules = RunRules.new()
+	pile.add_cards([new_card("X"), new_card("Y")])
+	pile.scale = Vector3.ONE * 1.5
+	await settle()
+	var grip := Vector3(1.0, 1.4, 0)
+	var to := on_screen(pile.global_position)
+	var card := hand.cards[3]
+	await drag(over(card, grip), to)
+	await settle()
+	await settle()
+	var pointed: Vector3 = CardTable3D._hit(table._get_ray(to), card.global_transform)
+	check_near(pointed, grip, 0.02, "the pointer stays on the same spot of the card")
+	var apart := hand.cards[4].global_position - card.global_position
+	check_near(apart, Vector3(1.2, 0, 0.004), 0.01, "held cards keep their distance")
+	release(to)
+
+
+func test_rules_that_change_during_a_drag() -> void:
+	var log: Array[bool] = []
+	pile.rules = CardZoneRules.new()
+	table.drag_target_changed.connect(func(_zone, is_allowed): log.append(is_allowed))
+	await drag(over(hand.cards[0]), on_screen(pile.global_position))
+	check(shown(pile), "_", "a gap")
+	pile.rules.allow_drop = false
+	await frames(2)
+	check(shown(pile), "", "no gap")
+	check(log.back(), false, "told that it is not allowed")
+	pile.rules.allow_drop = true
+	await frames(2)
+	check(shown(pile), "_", "a gap again")
+	check(log.back(), true, "told that it is allowed")
+	release(on_screen(pile.global_position))
+	check(names(pile), "A", "dropped")
+
+
+func test_picking_up_the_next_card_in_a_handler() -> void:
+	var log: PackedStringArray = []
+	var next := hand.cards[1]
+	table.drag_started.connect(func(cards): log.append("started " + names_of(cards)))
+	table.drag_ended.connect(func(cards): log.append("ended " + names_of(cards)))
+	table.cards_moved.connect(func(_move): table.pick_up(next), CONNECT_ONE_SHOT)
+	table.pick_up(hand.cards[0])
+	table.drop_on(pile)
+	check(log, PackedStringArray(["started A", "ended A", "started B"]), "in order")
+	check(table.is_dragging(), true, "the second drag goes on")
+	table.drop_on(pile)
+	check(names(pile), "AB", "pile")
+	check(log.size(), 4, "each drag ends once")
+
+
 func _all_layouts() -> Array[CardZoneLayout]:
 	return [CardRowLayout.new(), CardFanLayout.new(), CardCascadeLayout.new()]
 

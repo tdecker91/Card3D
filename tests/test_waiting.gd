@@ -194,6 +194,97 @@ func test_an_answer_during_the_next_drag() -> void:
 	check(names(pile), "B", "pile")
 
 
+func test_confirming_at_an_impossible_place_sends_the_card_home() -> void:
+	await settle()
+	var card := hand.cards[1]
+	var home := card.global_position
+	_request(card, pile)
+	check(table.confirm_move(requests[0], 5), false, "there is no place 5")
+	check(events, PackedStringArray(["requested", "ended", "rejected"]), "events")
+	check(names(hand) + "|" + names(pile), "ABCDE|", "nothing moved")
+	await settle()
+	check_near(card.global_position, home, 0.01, "back home")
+	check(table.pick_up(card), true, "can be picked up again")
+
+
+func test_confirming_a_reorder_at_the_original_place() -> void:
+	_request(hand.cards[0], hand, 3)
+	check(table.confirm_move(requests[0], 0), true, "confirmed")
+	check(names_of(hand._view), "ABCDE", "shown")
+	await settle()
+	check_near(hand.cards[0].position, Vector3(-6, 0, 0), 0.01, "A is first on screen")
+
+
+func test_capacity_counts_waiting_cards() -> void:
+	pile.rules = CardZoneRules.new()
+	pile.rules.capacity = 1
+	_request(hand.cards[0], pile)
+	table.pick_up(hand.cards[1])
+	check(table.drop_on(pile), false, "the place is taken by A, which waits")
+	check(requests.size(), 1, "requests")
+	table.confirm_move(requests[0])
+
+	# B may have to come back, so its place is not free yet
+	hand.rules = pile.rules.duplicate()
+	hand.rules.capacity = 4
+	pile.rules.capacity = 0
+	_request(hand.cards[0], pile)
+	table.pick_up(pile.cards[0])
+	check(table.drop_on(hand), false, "the hand is full until B has left")
+
+
+func test_a_waiting_card_stays_when_its_old_zone_moves() -> void:
+	var card := hand.cards[1]
+	_request(card, pile)
+	await settle()
+	var count := [0]
+	card.settled.connect(func(_card): count[0] += 1)
+	for i in 10:
+		hand.position += Vector3(0.6, 0.1, 0)
+		hand.rotation.y += 0.05
+		await frames(2)
+		check_near(card.global_position, pile.global_position, 0.01, "stays, step %d" % i)
+	check(count[0], 0, "not a trip")
+	pile.position.x -= 3.0
+	await frames(2)
+	check_near(card.global_position, pile.global_position, 0.01, "goes along with the new zone")
+	var place := card.global_position
+	table.confirm_move(requests[0])
+	check_near(card.global_position, place, 0.01, "no jump when confirmed")
+
+
+func test_zones_that_move_and_change_in_the_same_frame() -> void:
+	_request(hand.cards[1], pile)
+	_request(hand.cards[2], pile)
+	await settle()
+	var b := requests[0].cards[0]
+	var c := requests[1].cards[0]
+	hand.position.x += 5.0
+	pile.add_card(new_card("X"), 0)
+	await settle()
+	check_near(b.global_position, Vector3(-3, 4, 0), 0.01, "B beside the new card")
+	var place := b.global_position
+	hand.position.x -= 3.0
+	table.confirm_move(requests[0])
+	check_near(b.global_position, place, 0.01, "B does not jump when confirmed")
+	place = c.global_position
+	hand.position.x -= 2.0
+	table.reject_move(requests[1])
+	check_near(c.global_position, place, 0.01, "C does not jump when refused")
+	await settle()
+	check_near(c.global_position, Vector3(-1.5, -3, 0.01), 0.01, "C is home")
+
+
+func test_a_card_lands_in_a_zone_that_moves() -> void:
+	_request(hand.cards[1], pile)
+	for i in 10:
+		hand.position.x += 0.5
+		pile.position.x -= 0.5
+		await frames(1)
+	await settle()
+	check_near(requests[0].cards[0].global_position, pile.global_position, 0.01, "landed")
+
+
 ## Whatever the order of drops, answers and interference, no card may be lost or shown twice.
 func test_random_moves_and_answers_keep_every_card() -> void:
 	seed(7)
@@ -213,7 +304,10 @@ func test_random_moves_and_answers_keep_every_card() -> void:
 						table.drop_on(to, randi() % (room + 1))
 			3:
 				if not requests.is_empty():
-					table.confirm_move(requests.pop_at(randi() % requests.size()))
+					var move: CardMove = requests.pop_at(randi() % requests.size())
+					var others := move.to_zone._cards.filter(func(c): return not move.cards.has(c))
+					var places := [CardTable3D.AS_SHOWN, randi() % (others.size() + 1)]
+					table.confirm_move(move, places.pick_random())
 			4:
 				if not requests.is_empty():
 					table.reject_move(requests.pop_at(randi() % requests.size()))
@@ -227,6 +321,16 @@ func test_random_moves_and_answers_keep_every_card() -> void:
 			seen += names_of(any_zone._view)
 			if any_zone._view.size() != any_zone._slots.size():
 				failures.append("step %d: %s has the wrong slots" % [step, any_zone.name])
+				return
+			if any_zone._view != table._get_view(any_zone):
+				failures.append("step %d: %s shows an old order" % [step, any_zone.name])
+				return
+			for i in any_zone._view.size():
+				var card: CardNode3D = any_zone._view[i]
+				var goal: Vector3 = any_zone.global_transform * any_zone._slots[i].origin
+				if not (card.zone.global_transform * card._target.origin).is_equal_approx(goal):
+					failures.append("step %d: %s is not going to its place" % [step, card.name])
+					return
 		if _sorted(real) != "ABCDE" or _sorted(seen) != "ABCDE":
 			failures.append("step %d: cards %s, shown %s" % [step, real, seen])
 			return

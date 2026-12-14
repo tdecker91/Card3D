@@ -181,6 +181,29 @@ func test_zone_outside_the_tree() -> void:
 	check_near(zone.cards[0].position, Vector3(-1.5, 0, 0), 0.01, "in place")
 
 
+func test_a_copy_of_a_zone_keeps_the_order() -> void:
+	hand.add_child(Node3D.new())  # not a card, so it may be anywhere
+	hand.add_card(hand.cards[0])
+	hand.add_cards([new_card("X"), new_card("Y")], 2)
+	hand.add_card(hand.cards[6], 0)
+	check(names(hand), "ABCXYDE", "order")
+	var mixed: Array[CardNode3D] = []
+	for i: int in [4, 2, 0, 6, 1, 5, 3]:
+		mixed.append(hand.cards[i])
+	hand.set_order(mixed)
+	check(names(hand), "YCAEBDX", "mixed")
+	var copy: CardZone3D = hand.duplicate()
+	table.add_child(copy)
+	check(names(copy), names(hand), "copy")
+
+
+func test_a_new_card_size_spaces_the_cards_again() -> void:
+	for card in hand.cards:
+		card.size = Vector2(1, 2)
+	await settle()
+	check_near(hand.cards[4].position, Vector3(3, 0, 0.04), 0.01, "closer together")
+
+
 func test_spring_is_the_same_at_any_frame_rate() -> void:
 	var ends: Array[Vector3] = []
 	for fps: int in [24, 60, 144]:
