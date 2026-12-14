@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## Zones and cards used from code, without the player.
 
-const Spring := preload("res://addons/card_table_3d/internal/card_spring.gd")
+const Spring := preload("res://addons/card_3d/internal/card_spring.gd")
 
 var _log: PackedStringArray = []
 

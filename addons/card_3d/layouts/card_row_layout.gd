@@ -1,6 +1,6 @@
 #reviewed
 @tool
-@icon("res://addons/card_table_3d/icons/card_row_layout.svg")
+@icon("res://addons/card_3d/icons/card_row_layout.svg")
 class_name CardRowLayout
 extends CardZoneLayout
 ## Cards side by side, centred. They overlap when they would not fit.

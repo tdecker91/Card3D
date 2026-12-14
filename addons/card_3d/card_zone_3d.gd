@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/card_table_3d/icons/card_zone_3d.svg")
+@icon("res://addons/card_3d/icons/card_zone_3d.svg")
 class_name CardZone3D
 extends Node3D
 ## An ordered group of cards: a hand, a pile, a row or a single slot.
@@ -22,7 +22,7 @@ signal cards_reordered(move: CardMove)
 ## The player clicked the zone or a card in it. Also emitted when the zone is empty.
 signal clicked(zone: CardZone3D)
 
-const ZonePreview := preload("res://addons/card_table_3d/internal/zone_preview.gd")
+const ZonePreview := preload("res://addons/card_3d/internal/zone_preview.gd")
 
 static var _default_layout: CardZoneLayout
 static var _default_rules: CardZoneRules

@@ -1,6 +1,6 @@
 #reviewed
 @tool
-@icon("res://addons/card_table_3d/icons/card_fan_layout.svg")
+@icon("res://addons/card_3d/icons/card_fan_layout.svg")
 class_name CardFanLayout
 extends CardZoneLayout
 ## Cards spread along an arc, like a hand of cards.

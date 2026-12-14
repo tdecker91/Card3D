@@ -14,7 +14,7 @@ layout_mode = 2
 [node name="Title" type="Label" parent="List"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
-text = "Card Table 3D"
+text = "Card3D"
 horizontal_alignment = 1
 
 [node name="CardTable" type="Button" parent="List"]
