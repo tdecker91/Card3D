@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="Card Table 3D"
+config/name="Card3D"
 run/main_scene="res://games/menu.tscn"
 config/features=PackedStringArray("4.5")
 
