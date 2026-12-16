@@ -48,7 +48,7 @@ script = ExtResource("7")
 
 [sub_resource type="Resource" id="column_rules"]
 script = ExtResource("8")
-allow_insert = false
+drop_mode = 1
 
 [sub_resource type="StandardMaterial3D" id="marker_colour"]
 albedo_color = Color(0.11, 0.27, 0.19, 1)

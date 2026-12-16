@@ -13,6 +13,7 @@ const EnemyRules := preload("res://addons/card_3d/examples/battle/enemy_rules.gd
 const ORANGE := Color(1.0, 0.42, 0.1)
 const GREY := Color(0.7, 0.7, 0.72)
 const MAX_ENERGY := 8
+const MAX_WISPS := 4
 const PLAYER_HEALTH := 20
 
 ## Seconds between the enemies' actions. 0 does everything at once.
@@ -34,10 +35,9 @@ var _picked_up_at: Transform3D
 @onready var hand: CardZone3D = $Table/Hand
 @onready var deck: CardZone3D = $Table/Deck
 @onready var lane: CardZone3D = $Table/Lane
-@onready var ghost_zone: CardZone3D = $Table/Ghost
-@onready var spots: Array[CardZone3D] = [$Table/Wisp1, $Table/Wisp2, $Table/Wisp3, $Table/Wisp4]
+@onready var enemies: CardZone3D = $Table/Enemies
 @onready var lane_light: MeshInstance3D = $Table/Lane/Light
-@onready var plan_label: Label3D = $Table/Ghost/Plan
+@onready var plan_label: Label3D = $Table/Enemies/Plan
 @onready var health_label: Label = %Health
 @onready var energy_label: Label = %Energy
 @onready var message: Label = %Message
@@ -46,6 +46,7 @@ var _picked_up_at: Transform3D
 
 func _ready() -> void:
 	table.cards_moved.connect(_on_cards_moved)
+	table.cards_targeted.connect(_on_cards_targeted)
 	table.drag_started.connect(_on_drag_started)
 	table.drag_target_changed.connect(_on_drag_target_changed)
 	table.drag_ended.connect(_on_drag_ended)
@@ -65,14 +66,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func start() -> void:
 	table.cancel_drag()
-	for zone: CardZone3D in [hand, deck, lane, ghost_zone] + spots:
+	for zone: CardZone3D in [hand, deck, lane, enemies]:
 		zone.clear()
 	turn = 0
 	player_health = PLAYER_HEALTH
 	is_over = false
 	is_enemy_turn = false
-	ghost = _add_enemy("ghost", ghost_zone)
-	_add_enemy("wisp", spots[1])
+	ghost = _add_enemy("ghost")
+	_add_enemy("wisp")
 
 	var cards: Array[CardNode3D] = []
 	for kind in Cards.ALL:
@@ -87,11 +88,9 @@ func start() -> void:
 
 
 func get_enemies() -> Array[CreatureCard]:
-	var enemies: Array[CreatureCard] = []
-	for zone: CardZone3D in spots + [ghost_zone]:
-		for card in zone.get_cards():
-			enemies.append(card)
-	return enemies
+	var result: Array[CreatureCard] = []
+	result.assign(enemies.get_cards())
+	return result
 
 
 func end_turn() -> void:
@@ -135,7 +134,7 @@ func _begin_turn() -> void:
 func _choose_plan() -> void:
 	var options: Array[Plan] = [Plan.STRIKE, Plan.WAIL, Plan.SUMMON]
 	options.erase(plan)
-	if spots.all(func(zone): return zone.get_card_count() > 0):
+	if enemies.get_card_count() > MAX_WISPS:
 		options.erase(Plan.SUMMON)
 	plan = options.pick_random()
 
@@ -150,10 +149,7 @@ func _carry_out_plan() -> void:
 			for card: CreatureCard in lane.get_cards():
 				_damage(card, 1)
 		Plan.SUMMON:
-			for zone in spots:
-				if zone.get_card_count() == 0:
-					_add_enemy("wisp", zone)
-					break
+			_add_enemy("wisp")
 
 
 ## A guard takes the blow. Without one, the player does.
@@ -174,19 +170,24 @@ func _on_cards_moved(move: CardMove) -> void:
 		energy -= card.cost
 		card.is_ready = false
 		_on_played(card)
-	elif move.to_zone != hand and move.to_zone != lane:
-		var target: CreatureCard = move.to_zone.get_card(0)
-		if card.is_spell():
-			energy -= card.cost
-			_burst(card.global_position, Color(1.0, 0.55, 0.1))
-			move.to_zone.remove_cards([card])
-			card.queue_free()
-			_damage(target, card.attack)
-		else:
-			lane.add_cards([card], move.from_indices[0])
-			card.snap_to_target()
-			card.lunge(target.global_position, pause * 0.7)
-			_fight(card, target)
+	_update()
+
+
+## A spell or a creature was dropped on an enemy. The card is on its way back.
+func _on_cards_targeted(move: CardMove) -> void:
+	var card: CreatureCard = move.cards[0]
+	var target: CreatureCard = move.target_card
+	_stop_aiming()
+	if card.is_spell():
+		energy -= card.cost
+		_burst(card.global_position, Color(1.0, 0.55, 0.1))
+		hand.remove_cards([card])
+		card.queue_free()
+		_damage(target, card.attack)
+	else:
+		card.snap_to_target()  # to the player it was never away
+		card.lunge(target.global_position, pause * 0.7)
+		_fight(card, target)
 	_update()
 
 
@@ -237,13 +238,17 @@ func _damage_player(amount: int) -> void:
 	_update()
 
 
-func _add_enemy(kind: String, zone: CardZone3D) -> CreatureCard:
+## Wisps join on the side with fewer, so that the ghost stays in the middle.
+func _add_enemy(kind: String) -> CreatureCard:
 	var enemy := CreatureCard.new(kind)
 	enemy.hover_lift = Vector3.ZERO
 	enemy.hover_scale = 1.0
-	zone.add_card(enemy)
+	var left := enemies.get_card_index(ghost) if is_instance_valid(ghost) else 0
+	var right := enemies.get_card_count() - left - 1
+	enemies.add_card(enemy, 0 if left < right else -1)
+	enemy.snap_to_target()
 	if kind == "wisp":
-		_burst(zone.global_position, Color(0.6, 0.8, 1.0))
+		_burst(enemy.global_position, Color(0.6, 0.8, 1.0))
 	return enemy
 
 
@@ -285,10 +290,10 @@ func _on_drag_started(cards: Array[CardNode3D]) -> void:
 
 
 ## Shows what would be hit. A spell is a card in the hand, and an arrow as soon as it leaves it.
-func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool) -> void:
+func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool, target: CardNode3D) -> void:
 	for enemy in get_enemies():
 		if enemy.edge != CreatureCard.Edge.NONE:
-			var is_aimed := is_allowed and enemy.zone == zone
+			var is_aimed := is_allowed and enemy == target
 			enemy.edge = CreatureCard.Edge.AIMED if is_aimed else CreatureCard.Edge.TARGET
 
 	if not table.is_dragging():
@@ -299,11 +304,10 @@ func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool) -> void:
 			_stop_aiming()
 		elif not _aiming:
 			_start_aiming(card)
-	var is_enemy := zone != null and zone.rules is EnemyRules and zone.get_card_count() > 0
-	_arrow.is_blocked = is_enemy and not is_allowed
+	_arrow.is_blocked = zone == enemies and target != null and not is_allowed
 	_arrow.color = GREY if _arrow.is_blocked else ORANGE
 	if _arrow.is_blocked:
-		var enemy: CreatureCard = zone.get_card(0)
+		var enemy: CreatureCard = target
 		enemy.shake()
 		enemy.float_text("Immune", CreatureCard.BLUE)
 

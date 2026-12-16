@@ -290,7 +290,7 @@ func test_handlers_may_free_and_move() -> void:
 func test_drag_target_changed() -> void:
 	var targets: PackedStringArray = []
 	table.drag_target_changed.connect(
-		func(zone, is_allowed):
+		func(zone, is_allowed, _card):
 			targets.append("%s %s" % [zone.name if zone else &"none", is_allowed])
 	)
 	table.drag_ended.connect(func(_cards): targets.append("end"))
@@ -324,7 +324,7 @@ func test_drag_target_changed() -> void:
 
 func test_handlers_may_cancel_when_the_target_changes() -> void:
 	table.drag_target_changed.connect(
-		func(zone, _is_allowed):
+		func(zone, _is_allowed, _card):
 			if zone == pile:
 				table.cancel_drag()
 	)
@@ -604,7 +604,7 @@ func test_grip_between_zones_of_different_scale() -> void:
 func test_rules_that_change_during_a_drag() -> void:
 	var log: Array[bool] = []
 	pile.rules = CardZoneRules.new()
-	table.drag_target_changed.connect(func(_zone, is_allowed): log.append(is_allowed))
+	table.drag_target_changed.connect(func(_zone, is_allowed, _card): log.append(is_allowed))
 	await drag(over(hand.get_card(0)), on_screen(pile.global_position))
 	check(shown(pile), "_", "a gap")
 	pile.rules.allow_drop = false
@@ -653,7 +653,7 @@ class RunRules:
 
 func test_without_insert_drops_go_on_the_end() -> void:
 	pile.rules = CardZoneRules.new()
-	pile.rules.allow_insert = false
+	pile.rules.drop_mode = CardZoneRules.DropMode.END
 	pile.add_cards([new_card("X"), new_card("Y")])
 	await frames(2)
 	await drag(over(hand.get_card(0)), over(pile.get_card(0), Vector3(-1, 0, 0)))

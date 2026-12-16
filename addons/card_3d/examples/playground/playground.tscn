@@ -63,7 +63,7 @@ script = ExtResource("4")
 
 [sub_resource type="Resource" id="column_rules"]
 script = ExtResource("5")
-allow_insert = false
+drop_mode = 1
 
 [node name="Playground" type="Node3D"]
 script = ExtResource("1")

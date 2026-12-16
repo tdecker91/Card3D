@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://addons/card_3d/examples/battle/battle.gd" id="1"]
 [ext_resource type="Shader" path="res://addons/card_3d/examples/battle/planks.gdshader" id="2"]
@@ -46,15 +46,6 @@ shading_mode = 0
 material = SubResource("light_paint")
 size = Vector2(18, 4.3)
 
-[sub_resource type="StandardMaterial3D" id="spot_paint"]
-albedo_color = Color(0.1, 0.07, 0.04, 0.4)
-roughness = 0.9
-transparency = 1
-
-[sub_resource type="QuadMesh" id="spot"]
-material = SubResource("spot_paint")
-size = Vector2(2.7, 3.7)
-
 [sub_resource type="Resource" id="pile"]
 script = ExtResource("5")
 
@@ -67,9 +58,13 @@ card_angle = 6.0
 script = ExtResource("7")
 max_width = 16.5
 
+[sub_resource type="Resource" id="enemy_row"]
+script = ExtResource("7")
+gap = 1.0
+
 [sub_resource type="Resource" id="enemy_rules"]
 script = ExtResource("8")
-allow_insert = false
+drop_mode = 2
 
 [sub_resource type="Resource" id="lane_rules"]
 script = ExtResource("9")
@@ -108,67 +103,19 @@ mesh = SubResource("table")
 [node name="Table" type="Node3D" parent="."]
 script = ExtResource("4")
 
-[node name="Ghost" type="Node3D" parent="Table"]
+[node name="Enemies" type="Node3D" parent="Table"]
 position = Vector3(0, 5.3, 0)
 script = ExtResource("3")
-layout = SubResource("pile")
+layout = SubResource("enemy_row")
 rules = SubResource("enemy_rules")
 drop_margin = 0.3
-preview_count = 1
+preview_count = 3
 
-[node name="Plan" type="Label3D" parent="Table/Ghost"]
+[node name="Plan" type="Label3D" parent="Table/Enemies"]
 position = Vector3(0, 2.35, 0.1)
 modulate = Color(1, 0.85, 0.5, 1)
 outline_size = 16
 font_size = 72
-
-[node name="Wisp1" type="Node3D" parent="Table"]
-position = Vector3(-3.5, 5.3, 0)
-script = ExtResource("3")
-layout = SubResource("pile")
-rules = SubResource("enemy_rules")
-drop_margin = 0.2
-preview_count = 1
-
-[node name="Spot" type="MeshInstance3D" parent="Table/Wisp1"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("spot")
-
-[node name="Wisp2" type="Node3D" parent="Table"]
-position = Vector3(3.5, 5.3, 0)
-script = ExtResource("3")
-layout = SubResource("pile")
-rules = SubResource("enemy_rules")
-drop_margin = 0.2
-preview_count = 1
-
-[node name="Spot" type="MeshInstance3D" parent="Table/Wisp2"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("spot")
-
-[node name="Wisp3" type="Node3D" parent="Table"]
-position = Vector3(-7, 5.3, 0)
-script = ExtResource("3")
-layout = SubResource("pile")
-rules = SubResource("enemy_rules")
-drop_margin = 0.2
-preview_count = 1
-
-[node name="Spot" type="MeshInstance3D" parent="Table/Wisp3"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("spot")
-
-[node name="Wisp4" type="Node3D" parent="Table"]
-position = Vector3(7, 5.3, 0)
-script = ExtResource("3")
-layout = SubResource("pile")
-rules = SubResource("enemy_rules")
-drop_margin = 0.2
-preview_count = 1
-
-[node name="Spot" type="MeshInstance3D" parent="Table/Wisp4"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("spot")
 
 [node name="Lane" type="Node3D" parent="Table"]
 position = Vector3(0, 0.7, 0)

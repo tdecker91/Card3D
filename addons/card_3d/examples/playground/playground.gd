@@ -408,7 +408,6 @@ func _add_rule_settings() -> void:
 		["allow_drag", "Take cards from hands"],
 		["allow_drop", "Drop cards on hands"],
 		["allow_reorder", "Reorder hands"],
-		["allow_insert", "Drop in between in hands"],
 	]:
 		var property: String = setting[0]
 		panel.add_switch(
@@ -418,6 +417,15 @@ func _add_rule_settings() -> void:
 			true,
 			func(value): hands[0].rules.set(property, value)
 		)
+	panel.add_switch(
+		box,
+		"hand.rules.drop_mode",
+		"Drop in between in hands",
+		true,
+		func(value):
+			var mode := CardZoneRules.DropMode.INSERT if value else CardZoneRules.DropMode.END
+			hands[0].rules.drop_mode = mode
+	)
 
 
 func _set_on_camera(property: String) -> Callable:
