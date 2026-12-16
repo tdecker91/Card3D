@@ -24,9 +24,10 @@ func is_red() -> bool:
 
 func _add_side(picture: String, angle: float) -> void:
 	var material := StandardMaterial3D.new()
-	material.albedo_texture = load("res://addons/card_3d/examples/cards/%s.png" % picture)
+	material.albedo_texture = load("res://addons/card_3d/examples/cards/%s.svg" % picture)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.roughness = 0.9
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var mesh := QuadMesh.new()
 	mesh.size = size
 	mesh.material = material

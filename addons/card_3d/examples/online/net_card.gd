@@ -53,8 +53,9 @@ static func _make_paint(picture: String) -> StandardMaterial3D:
 	paint.albedo_texture = _load_picture(picture)
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	paint.roughness = 0.9
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return paint
 
 
 static func _load_picture(picture: String) -> Texture2D:
-	return load("res://addons/card_3d/examples/cards/%s.png" % picture)
+	return load("res://addons/card_3d/examples/cards/%s.svg" % picture)
