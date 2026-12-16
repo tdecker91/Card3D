@@ -550,7 +550,10 @@ func _on_drag_target_changed(_zone: CardZone3D, is_allowed: bool, card: CardNode
 	_aim_mark.visible = card != null
 	if not card:
 		return
-	_aim_mark.global_transform = card.global_transform.translated_local(Vector3(0, 0, -0.01))
+	# Half a card's step behind it, towards the zone's back, whichever way up the card is. Further
+	# would put it in the slot under the row.
+	var back := -card.zone.global_basis.z.normalized() * 0.005
+	_aim_mark.global_transform = card.global_transform.translated(back)
 	var paint: StandardMaterial3D = _aim_mark.mesh.material
 	paint.albedo_color = Color(1.0, 0.85, 0.2, 0.9) if is_allowed else Color(0.6, 0.6, 0.6, 0.7)
 
@@ -559,6 +562,7 @@ func _add_aim_mark() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED  # a card face down is turned over
 	var mesh := QuadMesh.new()
 	mesh.size = all_cards[0].size + Vector2(0.3, 0.3)
 	mesh.material = paint
