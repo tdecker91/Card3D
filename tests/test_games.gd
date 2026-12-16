@@ -1,13 +1,13 @@
 extends "res://tests/test_case.gd"
 ## Plays the example games through the library, the way a player would.
 
-const Solitaire := preload("res://games/solitaire/solitaire.gd")
-const Battle := preload("res://games/battle/battle.gd")
-const Online := preload("res://games/online/online.gd")
-const Playground := preload("res://demo/playground.gd")
-const PlayingCard := preload("res://demo/playing_card.gd")
-const Cards := preload("res://games/battle/cards.gd")
-const CreatureCard := preload("res://games/battle/creature_card.gd")
+const Solitaire := preload("res://addons/card_3d/examples/solitaire/solitaire.gd")
+const Battle := preload("res://addons/card_3d/examples/battle/battle.gd")
+const Online := preload("res://addons/card_3d/examples/online/online.gd")
+const Playground := preload("res://addons/card_3d/examples/playground/playground.gd")
+const PlayingCard := preload("res://addons/card_3d/examples/playing_card.gd")
+const Cards := preload("res://addons/card_3d/examples/battle/cards.gd")
+const CreatureCard := preload("res://addons/card_3d/examples/battle/creature_card.gd")
 
 
 func test_card_table_draws_plays_and_takes_back() -> void:
@@ -219,7 +219,9 @@ func test_playground_drags_from_any_seat() -> void:
 
 
 func _open_playground() -> Playground:
-	var game: Playground = load("res://demo/playground.tscn").instantiate()
+	var game: Playground = (
+		load("res://addons/card_3d/examples/playground/playground.tscn").instantiate()
+	)
 	add_child(game)
 	return game
 
@@ -436,7 +438,7 @@ func _check_online(game: Online) -> void:
 
 func _open_online(game_seed: int) -> Online:
 	seed(game_seed)
-	var game: Online = load("res://games/online/online.tscn").instantiate()
+	var game: Online = load("res://addons/card_3d/examples/online/online.tscn").instantiate()
 	game.get_node("%Delay").value = 0.0
 	game.get_node("PretendServer").thinking_time = 0.0
 	add_child(game)
@@ -487,14 +489,16 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 
 func _open_solitaire(game_seed: int) -> Solitaire:
 	seed(game_seed)
-	var game: Solitaire = load("res://games/solitaire/solitaire.tscn").instantiate()
+	var game: Solitaire = (
+		load("res://addons/card_3d/examples/solitaire/solitaire.tscn").instantiate()
+	)
 	add_child(game)
 	return game
 
 
 func _open_battle(game_seed: int) -> Battle:
 	seed(game_seed)
-	var game: Battle = load("res://games/battle/battle.tscn").instantiate()
+	var game: Battle = load("res://addons/card_3d/examples/battle/battle.tscn").instantiate()
 	game.pause = 0.0
 	add_child(game)
 	return game

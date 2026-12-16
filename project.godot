@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Card3D"
-run/main_scene="res://games/menu.tscn"
+run/main_scene="res://addons/card_3d/examples/menu.tscn"
 config/features=PackedStringArray("4.7")
 
 [rendering]

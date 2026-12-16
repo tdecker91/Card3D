@@ -1,1 +1,8 @@
+# Normalize line endings for all files that Git considers text files.
 * text=auto eol=lf
+
+# Only the addon folder, examples included, goes into the Asset Store download.
+# The reel, tests and docs stay in the repo.
+/**        export-ignore
+/addons    !export-ignore
+/addons/** !export-ignore
