@@ -193,8 +193,6 @@ func _stop_drag():
 	_dragging_card.enable_collision()
 
 	var card = _dragging_card
-	var from_collection = _drag_from_collection
-	var to_collection = _hovered_collection
 
 	_dragging = false
 	_dragging_card = null

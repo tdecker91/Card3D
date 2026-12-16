@@ -6,7 +6,7 @@ var card_database = BattleCards.new()
 @onready var play_zone: CardCollection3D = $DragController/PlayZone
 
 func _ready():
-	add_card("pikachu")
+	add_card("owl")
 	add_card("devil")
 	add_card("spider")
 	add_card("dragon")
