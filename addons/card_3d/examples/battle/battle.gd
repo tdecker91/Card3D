@@ -11,6 +11,7 @@ const Cards := preload("res://addons/card_3d/examples/battle/cards.gd")
 const AimArrow := preload("res://addons/card_3d/examples/battle/aim_arrow.gd")
 const EnemyRules := preload("res://addons/card_3d/examples/battle/enemy_rules.gd")
 const ORANGE := Color(1.0, 0.42, 0.1)
+const FIRE := Color(1.0, 0.55, 0.1)
 const GREY := Color(0.7, 0.7, 0.72)
 const MAX_ENERGY := 8
 const MAX_WISPS := 4
@@ -87,12 +88,6 @@ func start() -> void:
 	_begin_turn()
 
 
-func get_enemies() -> Array[CreatureCard]:
-	var result: Array[CreatureCard] = []
-	result.assign(enemies.get_cards())
-	return result
-
-
 func end_turn() -> void:
 	if is_over or is_enemy_turn:
 		return
@@ -100,18 +95,16 @@ func end_turn() -> void:
 	is_enemy_turn = true
 	_update()
 
-	for enemy in get_enemies():
+	for enemy: CreatureCard in enemies.get_cards():
 		if enemy.poison > 0:
 			_damage(enemy, enemy.poison, CreatureCard.GREEN)
-	for enemy in get_enemies():
+	for enemy: CreatureCard in enemies.get_cards():
 		if enemy != ghost and not is_over:
 			_enemy_hits(enemy)
-			if pause > 0.0:
-				await get_tree().create_timer(pause).timeout
+			await _wait()
 	if not is_over:
 		_carry_out_plan()
-		if pause > 0.0:
-			await get_tree().create_timer(pause).timeout
+		await _wait()
 	is_enemy_turn = false
 	_begin_turn()
 
@@ -180,7 +173,7 @@ func _on_cards_targeted(move: CardMove) -> void:
 	_stop_aiming()
 	if card.is_spell():
 		energy -= card.cost
-		_burst(card.global_position, Color(1.0, 0.55, 0.1))
+		_burst(card.global_position, FIRE)
 		hand.remove_cards([card])
 		card.queue_free()
 		_damage(target, card.attack)
@@ -198,8 +191,8 @@ func _on_played(card: CreatureCard) -> void:
 		"devil":
 			card.is_ready = true
 		"dragon":
-			for enemy in get_enemies():
-				_burst(enemy.global_position, Color(1.0, 0.55, 0.1))
+			for enemy: CreatureCard in enemies.get_cards():
+				_burst(enemy.global_position, FIRE)
 				_damage(enemy, 2)
 
 
@@ -280,7 +273,7 @@ func _on_drag_started(cards: Array[CardNode3D]) -> void:
 	_dragged = card
 	_picked_up_at = card.global_transform
 	if card.is_spell() or card.is_on_board:
-		for enemy in get_enemies():
+		for enemy: CreatureCard in enemies.get_cards():
 			if EnemyRules.can_hit(card, enemy):
 				enemy.edge = CreatureCard.Edge.TARGET
 	else:
@@ -291,7 +284,7 @@ func _on_drag_started(cards: Array[CardNode3D]) -> void:
 
 ## Shows what would be hit. A spell is a card in the hand, and an arrow as soon as it leaves it.
 func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool, target: CardNode3D) -> void:
-	for enemy in get_enemies():
+	for enemy: CreatureCard in enemies.get_cards():
 		if enemy.edge != CreatureCard.Edge.NONE:
 			var is_aimed := is_allowed and enemy == target
 			enemy.edge = CreatureCard.Edge.AIMED if is_aimed else CreatureCard.Edge.TARGET
@@ -339,7 +332,7 @@ func _stop_aiming() -> void:
 
 func _update() -> void:
 	lane_light.visible = false
-	for enemy in get_enemies():
+	for enemy: CreatureCard in enemies.get_cards():
 		enemy.edge = CreatureCard.Edge.NONE
 	var can_act := not is_over and not is_enemy_turn
 	var has_room := lane.get_card_count() < lane.rules.capacity
@@ -363,6 +356,11 @@ func _update() -> void:
 			plan_label.text = "Next: 1 damage to you and all your creatures"
 		Plan.SUMMON:
 			plan_label.text = "Next: calls another wisp"
+
+
+func _wait() -> void:
+	if pause > 0.0:
+		await get_tree().create_timer(pause).timeout
 
 
 ## Sparks, for hits and things that disappear.

@@ -84,21 +84,14 @@ func _init(card_kind: String) -> void:
 	text.line_spacing = -6.0
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_child(text)
-	if not is_spell():
-		_body.add_child(_attack_label)
-		_body.add_child(_health_label)
+	_body.add_child(_attack_label)
+	_body.add_child(_health_label)
+	_attack_label.visible = not is_spell()
+	_health_label.visible = not is_spell()
 	if cost > 0:
 		var cost_label := _make_label(Vector2(-0.95, 1.4), 100, BLUE)
 		cost_label.text = str(cost)
 		_body.add_child(cost_label)
-
-
-## A spell does not use its number labels, so nothing else frees them.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for label: Label3D in [_attack_label, _health_label]:
-			if is_instance_valid(label) and not label.get_parent():
-				label.free()
 
 
 func is_spell() -> bool:

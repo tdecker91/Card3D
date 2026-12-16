@@ -294,7 +294,7 @@ func test_battle_creatures_rest_then_attack_and_come_back() -> void:
 
 func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.get_enemies()[1]
+	var wisp: CreatureCard = game.enemies.get_card(1)
 	game.energy = 20
 	var owl := _creature("owl")
 	_arrange(game.hand, [_creature("fireball"), _creature("dragon")])
@@ -360,7 +360,7 @@ func test_battle_can_be_left_while_aiming() -> void:
 
 func test_battle_effects() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.get_enemies()[1]
+	var wisp: CreatureCard = game.enemies.get_card(1)
 	wisp.health = 2
 	game.energy = 20
 	_arrange(game.hand, [_creature("devil"), _creature("fireball"), _creature("dragon")])
@@ -509,7 +509,7 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 		if not card.is_on_board and not card.is_spell():
 			options.append([card, game.lane, card.cost])
 			continue
-		for enemy in game.get_enemies():
+		for enemy: CreatureCard in game.enemies.get_cards():
 			if not Battle.EnemyRules.can_hit(card, enemy):
 				continue
 			# Kill wisps where it costs little, and otherwise hit the ghost
