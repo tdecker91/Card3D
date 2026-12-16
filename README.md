@@ -1,28 +1,44 @@
 # Card3D
 
-Cards on a 3D table for Godot 4: hands, piles, rows and columns, with drag and drop. You write the rules of your game; Card3D
-moves the cards, lays them out and lets the player pick them up.
+A simple and handy library for managing 3D cards in Godot. Hands, piles and rows of cards, with drag and drop between them.
+Look and feel inspired by Hearthstone.
 
-![The examples](screenshots/examples.jpg)
+It is built to fit any card game: the library handles the cards, layouts and dragging, and your game supplies the rules.
 
-- Cards spring into place, lean as they are dragged, turn over, and grow under the mouse.
-- Zones lay cards out as a fan, a row, a pile or a cascade, or any way you write.
-- Rules decide what may be picked up and where it may go, and can depend on anything in your game.
-- A drop can go in between cards, on the end, or onto a card, as an attack or a spell.
-- Mouse and touch. Works from code alone, for AI players, servers and undo.
-- Godot 4.5 or later. GDScript only, nothing to enable.
+## Features
 
-## Install
+- **CardTable3D**: lets the player hover, click and drag the cards in every zone below it.
+- **CardZone3D**: an ordered group of cards, such as a hand, a pile or a row.
+  - layouts: fan, row, pile and cascade, or your own
+  - rules for what can be dragged and dropped, and where drops go: in between, on the end, or onto a card
+- **CardNode3D**: a single card. Put your own meshes inside it.
+- Works from any camera angle, with mouse or touch.
+- Editor support: zones preview their layout, warn about setup mistakes, and every class has built-in help (F1).
 
-From the Godot Asset Library: search for Card3D in the editor's AssetLib tab and download it. Or copy `addons/card_3d/` from
-this repository into your project.
+## Screenshots
 
-There is no plugin to enable. Upgrading from Card3D 3.x? Read [MIGRATION.md](MIGRATION.md) first: 4.0 is a new library.
+![Solitaire](screenshots/solitaire.jpg)
 
-## Your first table
+![Battle](screenshots/battle.jpg)
 
-Make a new scene with a `Node3D` root, attach this script to it, and run the scene. Drag the cards from the hand to the pile and
-back, or reorder the hand.
+![Playground](screenshots/playground.jpg)
+
+## Installation
+
+Import the asset from the Godot Asset Library into an existing project, or copy `addons/card_3d/` from this repository. There
+is no plugin to enable. Requires Godot 4.5 or later.
+
+Upgrading from 3.x? See [MIGRATION.md](MIGRATION.md).
+
+## Usage
+
+1. Add a `CardTable3D` to your scene.
+2. Add one or more `CardZone3D` nodes below it, and pick a layout for each in the Inspector.
+3. Make your cards: a `CardNode3D` with your meshes inside it, facing +Z.
+4. Add cards to the zones from code with `add_card`.
+5. Write your game's rules by extending `CardZoneRules`, and connect to the table's signals such as `cards_moved`.
+
+A complete scene in one script: attach it to a `Node3D` and run it.
 
 ```gdscript
 extends Node3D
@@ -79,85 +95,14 @@ func make_card(text: String) -> CardNode3D:
 	return card
 ```
 
-The same works in the editor: add a `CardTable3D`, put `CardZone3D` nodes under it, and pick a layout in the Inspector. A zone
-shows where its cards will sit while you place it.
+The examples in `addons/card_3d/examples/` show whole games: solitaire, a creature battle, an online card game, and a
+playground to tune how cards feel. Open `menu.tscn` to try them.
 
-## How it fits together
+## Acknowledgements
 
-| Class | What it is |
-| --- | --- |
-| `CardTable3D` | Lets the player hover, click and drag the cards in every zone below it. Reports drags and drops. |
-| `CardZone3D` | An ordered group of cards: a hand, a pile, a row or a single slot. Owns the order of its cards. |
-| `CardNode3D` | A card. Put your meshes inside it. It moves itself to wherever its zone wants it. |
-| `CardZoneLayout` | Where a zone's cards sit: `CardFanLayout`, `CardRowLayout`, `CardPileLayout`, `CardCascadeLayout`, or your own. |
-| `CardZoneRules` | What the player may do with a zone's cards. Settings for simple cases, methods to override for your game. |
-| `CardMove` | A record of cards changing place: which cards, from where, to where. Can be undone. |
+- Playing cards redrawn after [Kenney's Boardgame Pack](https://www.kenney.nl/assets/boardgame-pack). See
+  [CREDITS](addons/card_3d/CREDITS.md).
 
-Every class has help in the editor: press F1 and search for its name.
+## License
 
-### Moving cards from code
-
-```gdscript
-pile.add_card(card)                  # to the top of the pile, from wherever it is
-hand.add_cards(cards, 0, 0.1)        # to the front of the hand, one every 0.1 seconds
-discard.remove_cards([card])         # out of play; free it or add it somewhere else
-hand.set_order(sorted_cards)         # sort or shuffle
-var top := pile.get_card(-1)         # read with get_card, get_card_count, get_card_index, get_cards
-```
-
-Code is never held to the rules. Each change is made at once and reported with the zone's `cards_added`, `cards_removed` and
-`cards_reordered` signals, which carry a `CardMove`.
-
-### Rules
-
-Extend `CardZoneRules` and set it as a zone's `rules`. This is a solitaire column:
-
-```gdscript
-extends CardZoneRules
-
-
-# Take a card and everything on top of it
-func get_dragged_cards(card: CardNode3D, zone: CardZone3D) -> Array[CardNode3D]:
-	return zone.get_cards().slice(zone.get_card_index(card))
-
-
-# Build down in alternating colours. MyCard is your card script, with a rank and is_red().
-func can_accept(move: CardMove) -> bool:
-	if move.to_zone.get_card_count() == 0:
-		return true
-	var below: MyCard = move.to_zone.get_card(-1)
-	var first: MyCard = move.cards[0]
-	return first.rank == below.rank - 1 and first.is_red() != below.is_red()
-```
-
-The rules are asked while the player drags, so the zone only opens a gap where the cards may go.
-
-`drop_mode` chooses where dropped cards go: `INSERT` in between the others, `END` always on the end, or `TARGET` onto the card
-under the pointer. A `TARGET` drop moves nothing: the table emits `cards_targeted`, with the card in `move.target_card`, and the
-held cards go back. Override `get_drop_mode(move)` when it depends on the cards, such as a board that takes creatures and lets
-spells aim at them.
-
-### Taking a move back
-
-A drop is made as soon as the player lets go. If your game refuses it later, for example when a server says no, call
-`move.undo()` and the cards fly back.
-
-### Without a mouse
-
-`table.highlight(card)`, `table.pick_up(card)`, then `table.drop_on(zone)` or `table.drop_on_card(card)`. They follow the
-same rules and signals as the mouse, for gamepads and keyboards.
-
-## Examples
-
-Open `addons/card_3d/examples/menu.tscn` and run it (F6).
-
-- **Solitaire:** Klondike with undo and two camera views.
-- **Battle:** a creature battle seen from above. Drag creatures onto the board, and onto enemies to attack.
-- **Online:** a card game where a pretend server decides, with delay and refusals you can turn up.
-- **Playground:** a table with a slider for every setting, to see how cards feel. "Copy changes" copies your values.
-
-They are there to read. Delete the `examples` folder when you no longer need it; the library does not use it.
-
-## Licence
-
-MIT, in [LICENSE](LICENSE). The example art is credited in [addons/card_3d/CREDITS.md](addons/card_3d/CREDITS.md).
+MIT, see [LICENSE](LICENSE).
