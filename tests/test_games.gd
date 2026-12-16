@@ -1,13 +1,13 @@
 extends "res://tests/test_case.gd"
 ## Plays the example games through the library, the way a player would.
 
-const Solitaire := preload("res://games/solitaire/solitaire.gd")
-const Battle := preload("res://games/battle/battle.gd")
-const Online := preload("res://games/online/online.gd")
-const Playground := preload("res://demo/playground.gd")
-const PlayingCard := preload("res://demo/playing_card.gd")
-const Cards := preload("res://games/battle/cards.gd")
-const CreatureCard := preload("res://games/battle/creature_card.gd")
+const Solitaire := preload("res://addons/card_3d/examples/solitaire/solitaire.gd")
+const Battle := preload("res://addons/card_3d/examples/battle/battle.gd")
+const Online := preload("res://addons/card_3d/examples/online/online.gd")
+const Playground := preload("res://addons/card_3d/examples/playground/playground.gd")
+const PlayingCard := preload("res://addons/card_3d/examples/playing_card.gd")
+const Cards := preload("res://addons/card_3d/examples/battle/cards.gd")
+const CreatureCard := preload("res://addons/card_3d/examples/battle/creature_card.gd")
 
 
 func test_card_table_draws_plays_and_takes_back() -> void:
@@ -19,8 +19,8 @@ func test_card_table_draws_plays_and_takes_back() -> void:
 	for i in 3:
 		click(on_screen(game.deck.global_position))
 	await settle()
-	check(game.hands[0].cards.size(), 3, "a click on the deck draws")
-	var card := game.hands[0].cards[0]
+	check(game.hands[0].get_card_count(), 3, "a click on the deck draws")
+	var card := game.hands[0].get_card(0)
 	check(card.face_up, true, "face up")
 	click(over(card))
 	check(card.zone, game.row, "a click plays a card")
@@ -39,10 +39,10 @@ func test_card_table_draws_plays_and_takes_back() -> void:
 func test_solitaire_deals_the_right_columns() -> void:
 	var game := _open_solitaire(1)
 	for i in 7:
-		check(game.columns[i].cards.size(), i + 1, "cards in column %d" % (i + 1))
-		for card in game.columns[i].cards:
-			check(card.face_up, card == game.columns[i].cards.back(), "only the last is face up")
-	check(game.stock.cards.size(), 24, "stock")
+		check(game.columns[i].get_card_count(), i + 1, "cards in column %d" % (i + 1))
+		for card in game.columns[i].get_cards():
+			check(card.face_up, card == game.columns[i].get_card(-1), "only the last is face up")
+	check(game.stock.get_card_count(), 24, "stock")
 
 
 func test_solitaire_column_rules() -> void:
@@ -55,7 +55,7 @@ func test_solitaire_column_rules() -> void:
 	check(_drag(game, game.columns[0], 1, game.columns[2]), false, "red queen on red king")
 	check(_drag(game, game.columns[0], 1, game.columns[3]), false, "queen on an empty column")
 	check(_drag(game, game.columns[0], 1, game.columns[1]), true, "red queen on black king")
-	check(game.columns[1].cards.size(), 3, "the jack came along")
+	check(game.columns[1].get_card_count(), 3, "the jack came along")
 	check(_drag(game, game.columns[1], 0, game.columns[3]), true, "king on an empty column")
 
 
@@ -67,13 +67,13 @@ func test_solitaire_drops_go_on_the_end_of_a_column() -> void:
 	_arrange(game.columns[0], [_card(1, 12)])
 	_arrange(game.columns[6], [_card(0, 2), _card(0, 3), _card(0, 4), _card(3, 13)])
 	for i in 3:
-		game.columns[6].cards[i].face_up = false
+		game.columns[6].get_card(i).face_up = false
 	await frames(2)
 
-	var queen := game.columns[0].cards[0]
-	var top_of_column := over(game.columns[6].cards[0], Vector3(0, 1.6, 0))
+	var queen := game.columns[0].get_card(0)
+	var top_of_column := over(game.columns[6].get_card(0), Vector3(0, 1.6, 0))
 	await drag_and_drop(over(queen), top_of_column)
-	check(game.columns[6].cards.back() == queen, true, "the queen is last")
+	check(game.columns[6].get_card(-1) == queen, true, "the queen is last")
 
 
 func test_solitaire_foundation_rules() -> void:
@@ -91,14 +91,14 @@ func test_solitaire_foundation_rules() -> void:
 func test_solitaire_turns_over_the_card_underneath_and_undoes_it() -> void:
 	var game := _open_solitaire(1)
 	_arrange(game.columns[0], [_card(2, 5), _card(0, 1)])
-	var below := game.columns[0].cards[0]
+	var below := game.columns[0].get_card(0)
 	below.face_up = false
-	game._send_to_foundation(game.columns[0].cards[1])
-	check(game.foundations[0].cards.size(), 1, "the ace went up")
+	game._send_to_foundation(game.columns[0].get_card(1))
+	check(game.foundations[0].get_card_count(), 1, "the ace went up")
 	check(below.face_up, true, "turned over")
 	game.undo()
 	check(below.face_up, false, "turned back")
-	check(game.columns[0].cards.size(), 2, "the ace is back")
+	check(game.columns[0].get_card_count(), 2, "the ace is back")
 
 
 ## Random legal moves must never lose a card, and undoing them all must give back the deal.
@@ -111,10 +111,10 @@ func test_solitaire_survives_random_play_and_undo() -> void:
 		zones.append_array(game.columns)
 		for turn in 600:
 			var from: CardZone3D = zones.pick_random()
-			if from.cards.is_empty() or turn % 10 == 0:
+			if from.get_card_count() == 0 or turn % 10 == 0:
 				game.draw_card()
 			else:
-				var index := randi() % from.cards.size()
+				var index := randi() % from.get_card_count()
 				for to: CardZone3D in game.columns + game.foundations:
 					if _drag(game, from, index, to):
 						moved += 1
@@ -122,7 +122,7 @@ func test_solitaire_survives_random_play_and_undo() -> void:
 		check(_count_cards(game), 52, "cards in play")
 		for column in game.columns:
 			var is_run := false
-			for card in column.cards:
+			for card in column.get_cards():
 				if is_run and not card.face_up:
 					failures.append("%s has a face-down card on a face-up one" % column.name)
 				is_run = card.face_up
@@ -140,14 +140,16 @@ func test_solitaire_win_animation_leaves_the_game_alone() -> void:
 	game.win()
 	check(game.is_won(), true, "won")
 	for foundation in game.foundations:
-		check(foundation.cards.map(func(card): return card.rank), range(1, 14), "ace to king")
+		check(foundation.get_cards().map(func(card): return card.rank), range(1, 14), "ace to king")
 	var animation := game.win_animation
 	animation.play(game.foundations)
 	for i in 60:
 		animation._advance()
-	check(game.foundations.any(func(zone): return not zone.cards[-1].visible), true, "taking off")
+	check(
+		game.foundations.any(func(zone): return not zone.get_card(-1).visible), true, "taking off"
+	)
 	animation.stop()
-	check(game.foundations.all(func(zone): return zone.cards[-1].visible), true, "all back")
+	check(game.foundations.all(func(zone): return zone.get_card(-1).visible), true, "all back")
 
 	animation.play(game.foundations)
 	var steps := 0
@@ -196,7 +198,7 @@ func test_playground_settings_never_lose_a_card() -> void:
 	game.panel.reset()
 	check(game.panel.describe_changes(), "", "nothing differs after a reset")
 	game.gather()
-	check(game.deck.cards.size(), 52, "everything is in the deck")
+	check(game.deck.get_card_count(), 52, "everything is in the deck")
 
 
 func test_playground_drags_from_any_seat() -> void:
@@ -211,13 +213,15 @@ func test_playground_drags_from_any_seat() -> void:
 	for seat in 4:
 		game.panel.set_value("players.seat", seat)
 		await settle()
-		var card := game.hands[seat].cards[3]
+		var card := game.hands[seat].get_card(3)
 		await drag_and_drop(over(card), on_screen(game.row.global_position))
 		check(card.zone, game.row, "dragged from seat %d" % seat)
 
 
 func _open_playground() -> Playground:
-	var game: Playground = load("res://demo/playground.tscn").instantiate()
+	var game: Playground = (
+		load("res://addons/card_3d/examples/playground/playground.tscn").instantiate()
+	)
 	add_child(game)
 	return game
 
@@ -225,7 +229,7 @@ func _open_playground() -> Playground:
 func _check_playground(game: Playground, when: String) -> void:
 	var count := 0
 	for zone in game._get_zones():
-		count += zone.cards.size()
+		count += zone.get_card_count()
 		for slot in zone._slots:
 			check(slot.is_finite(), true, when + ": places")
 	check(count, 52, when + ": cards")
@@ -237,10 +241,10 @@ func test_battle_cards_cost_energy() -> void:
 	game._update()
 	check(game.energy, 2, "energy on the first turn")
 	check(_drag(game, game.hand, 2, game.lane), false, "a dragon is too expensive")
-	var cards_before := game.hand.cards.size()
+	var cards_before := game.hand.get_card_count()
 	check(_drag(game, game.hand, 0, game.lane), true, "play an owl")
 	check(game.energy, 1, "energy left")
-	check(game.hand.cards.size(), cards_before, "the owl drew a card")
+	check(game.hand.get_card_count(), cards_before, "the owl drew a card")
 	check(_drag(game, game.hand, 0, game.ghost_zone), false, "attack from the hand")
 
 
@@ -257,7 +261,7 @@ func test_battle_creatures_rest_then_attack_and_come_back() -> void:
 	var health := game.ghost.health
 	check(_drag(game, game.lane, 0, game.ghost_zone), true, "attack")
 	check(game.ghost.health, health - 2, "ghost health")
-	check(game.lane.cards[0] == spider, true, "back on the board")
+	check(game.lane.get_card(0) == spider, true, "back on the board")
 	check(_drag(game, game.lane, 0, game.ghost_zone), false, "attack twice")
 	game.end_turn()
 	check(game.ghost.health, health - 3, "poison")
@@ -265,7 +269,7 @@ func test_battle_creatures_rest_then_attack_and_come_back() -> void:
 
 func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.spots[1].cards[0]
+	var wisp: CreatureCard = game.spots[1].get_card(0)
 	game.energy = 20
 	var owl := _creature("owl")
 	_arrange(game.hand, [_creature("fireball"), _creature("dragon")])
@@ -273,7 +277,7 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	owl.is_ready = true
 	game._update()
 
-	game.table.pick_up(game.hand.cards[0])
+	game.table.pick_up(game.hand.get_card(0))
 	check(game.ghost.edge, CreatureCard.Edge.TARGET, "may be hit")
 	check(wisp.edge, CreatureCard.Edge.NONE, "a spell cannot hit a wisp")
 	game.table._set_target(game.hand, 0)
@@ -288,7 +292,7 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	check(game._arrow.visible, false, "a card again")
 	game.table._set_target(game.spots[1], 0)
 	check(game.table.drop_on(game.spots[1]), false, "refused")
-	check(game.hand.cards.size(), 2, "the spell is back")
+	check(game.hand.get_card_count(), 2, "the spell is back")
 	check(game._arrow.visible, false, "no arrow left")
 	check(game.ghost.edge, CreatureCard.Edge.NONE, "no edges left")
 
@@ -301,7 +305,7 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	game.energy = 20
 
 	game._update()
-	game.table.pick_up(game.hand.cards[1])
+	game.table.pick_up(game.hand.get_card(1))
 	game.table._set_target(game.ghost_zone, 0)
 	check(game.ghost.edge, CreatureCard.Edge.NONE, "a creature from the hand cannot hit")
 	game.table.cancel_drag()
@@ -312,7 +316,7 @@ func test_battle_can_be_left_while_aiming() -> void:
 	var game := _open_battle(1)
 	_arrange(game.hand, [_creature("fireball")])
 	game._update()
-	game.table.pick_up(game.hand.cards[0])
+	game.table.pick_up(game.hand.get_card(0))
 	game.table._set_target(game.ghost_zone, 0)
 	game.queue_free()
 	await frames(2)
@@ -321,7 +325,7 @@ func test_battle_can_be_left_while_aiming() -> void:
 
 func test_battle_effects() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.spots[1].cards[0]
+	var wisp: CreatureCard = game.spots[1].get_card(0)
 	wisp.health = 2
 	game.energy = 20
 	_arrange(game.hand, [_creature("devil"), _creature("fireball"), _creature("dragon")])
@@ -331,11 +335,11 @@ func test_battle_effects() -> void:
 	check(_drag(game, game.hand, 0, game.lane), false, "a spell on the board")
 	check(_drag(game, game.hand, 0, game.ghost_zone), true, "fireball")
 	check(game.ghost.health, Cards.ALL.ghost.health - 4, "fireball damage")
-	check(game.ghost_zone.cards.size(), 1, "the spell is gone")
+	check(game.ghost_zone.get_card_count(), 1, "the spell is gone")
 	check(_drag(game, game.hand, 0, game.lane), true, "play a dragon")
 	check(game.ghost.health, Cards.ALL.ghost.health - 6, "dragon damage")
 	check(wisp.is_queued_for_deletion(), true, "the dragon killed the wisp")
-	check(game.lane.cards[0].kind, "devil", "the devil is still first")
+	check(game.lane.get_card(0).kind, "devil", "the devil is still first")
 	check(_drag(game, game.lane, 0, game.ghost_zone), true, "a devil attacks at once")
 
 
@@ -378,8 +382,8 @@ func test_online_games_stay_in_step_with_the_server() -> void:
 		var moves := 0
 		while not game.is_over and moves < 300:
 			moves += 1
-			var fitting := game.hand.cards.filter(
-				func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+			var fitting := game.hand.get_cards().filter(
+				func(card): return Online.PretendServer.fits(card.id, game.discard.get_card(-1).id)
 			)
 			if fitting.is_empty():
 				game.draw_card()
@@ -393,43 +397,48 @@ func test_online_games_stay_in_step_with_the_server() -> void:
 		failures.append("only %d moves were refused, so this tested little" % refused.count)
 
 
-func test_online_moves_wait_for_the_server() -> void:
+func test_online_moves_land_at_once_and_go_back_if_refused() -> void:
 	var game := _open_online(3)
 	game.server.delay = 0.2
 	game.server.thinking_time = 5.0
 	for refuse: bool in [true, false]:
 		game.server.refuse_chance = 1.0 if refuse else 0.0
-		var fitting := game.hand.cards.filter(
-			func(card): return Online.PretendServer.fits(card.id, game.discard.cards[-1].id)
+		var fitting := game.hand.get_cards().filter(
+			func(card): return Online.PretendServer.fits(card.id, game.discard.get_card(-1).id)
 		)
-		var size_before := game.hand.cards.size()
+		var size_before := game.hand.get_card_count()
 		game.table.pick_up(fitting[0])
 		game.table.drop_on(game.discard)
-		check(game.hand.cards.size(), size_before, "hand before the answer")
-		check(fitting[0].is_asking, true, "shown as waiting")
+		check(game.hand.get_card_count(), size_before - 1, "hand before the answer")
+		check(game.discard.get_card(-1), fitting[0], "on the pile before the answer")
+		check(fitting[0].is_asking, true, "shown as asking")
 		await get_tree().create_timer(0.35).timeout
-		check(game.hand.cards.size(), size_before - int(not refuse), "hand after the answer")
-		check(fitting[0].is_asking, false, "no longer waiting")
+		check(game.hand.get_card_count(), size_before - int(not refuse), "hand after the answer")
+		check(fitting[0].is_asking, false, "no longer asking")
 		_check_online(game)
 	game.free()
 
 
 func _check_online(game: Online) -> void:
-	var mine := game.hand.cards.map(func(card): return card.id)
+	var mine := game.hand.get_cards().map(func(card): return card.id)
 	mine.sort()
 	var expected := Array(game.server.hands[0])
 	expected.sort()
 	check(mine, expected, "my hand")
-	check(game.other_hand.cards.size(), game.server.hands[1].size(), "the other hand")
-	check(game.deck.cards.size(), game.server.deck.size(), "deck")
-	check(game.discard.cards.map(func(card): return card.id), Array(game.server.discard), "discard")
-	for card in game.other_hand.cards + game.deck.cards:
+	check(game.other_hand.get_card_count(), game.server.hands[1].size(), "the other hand")
+	check(game.deck.get_card_count(), game.server.deck.size(), "deck")
+	check(
+		game.discard.get_cards().map(func(card): return card.id),
+		Array(game.server.discard),
+		"discard"
+	)
+	for card in game.other_hand.get_cards() + game.deck.get_cards():
 		check(card.id, -1, "cards I may not know")
 
 
 func _open_online(game_seed: int) -> Online:
 	seed(game_seed)
-	var game: Online = load("res://games/online/online.tscn").instantiate()
+	var game: Online = load("res://addons/card_3d/examples/online/online.tscn").instantiate()
 	game.get_node("%Delay").value = 0.0
 	game.get_node("PretendServer").thinking_time = 0.0
 	add_child(game)
@@ -455,7 +464,7 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 	if game.is_over:
 		return false
 	var options: Array = []
-	for card: CreatureCard in game.hand.cards + game.lane.cards:
+	for card: CreatureCard in game.hand.get_cards() + game.lane.get_cards():
 		if not card.is_ready:
 			continue
 		if not card.is_on_board and not card.is_spell():
@@ -475,19 +484,21 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 		for option: Array in options:
 			if option[2] > choice[2]:
 				choice = option
-	return _drag(game, choice[0].zone, choice[0].zone.cards.find(choice[0]), choice[1])
+	return _drag(game, choice[0].zone, choice[0].zone.get_card_index(choice[0]), choice[1])
 
 
 func _open_solitaire(game_seed: int) -> Solitaire:
 	seed(game_seed)
-	var game: Solitaire = load("res://games/solitaire/solitaire.tscn").instantiate()
+	var game: Solitaire = (
+		load("res://addons/card_3d/examples/solitaire/solitaire.tscn").instantiate()
+	)
 	add_child(game)
 	return game
 
 
 func _open_battle(game_seed: int) -> Battle:
 	seed(game_seed)
-	var game: Battle = load("res://games/battle/battle.tscn").instantiate()
+	var game: Battle = load("res://addons/card_3d/examples/battle/battle.tscn").instantiate()
 	game.pause = 0.0
 	add_child(game)
 	return game
@@ -497,9 +508,11 @@ func _open_battle(game_seed: int) -> Battle:
 ## the move was allowed.
 func _drag(game: Node, from: CardZone3D, index: int, to: CardZone3D) -> bool:
 	var game_table: CardTable3D = game.table
-	if not game_table.pick_up(from.cards[index]):
+	if not game_table.pick_up(from.get_card(index)):
 		return false
-	var room := to.cards.size() - int(to == from)
+	# The picked card comes with the ones on top of it, and they do not count where they came from
+	var held := from.get_card_count() - index
+	var room := to.get_card_count() - (held if to == from else 0)
 	return game_table.drop_on(to, randi() % (room + 1))
 
 
@@ -524,13 +537,13 @@ func _all_zones(game: Solitaire) -> Array[CardZone3D]:
 
 
 func _count_cards(game: Solitaire) -> int:
-	return _all_zones(game).reduce(func(sum, zone): return sum + zone.cards.size(), 0)
+	return _all_zones(game).reduce(func(sum, zone): return sum + zone.get_card_count(), 0)
 
 
 func _describe(game: Solitaire) -> String:
 	var result := ""
 	for zone in _all_zones(game):
 		result += "\n%s:" % zone.name
-		for card: PlayingCard in zone.cards:
+		for card: PlayingCard in zone.get_cards():
 			result += " %d-%d%s" % [card.suit, card.rank, "" if card.face_up else "x"]
 	return result

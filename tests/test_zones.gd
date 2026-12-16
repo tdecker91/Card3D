@@ -19,31 +19,47 @@ func _record(zone: CardZone3D) -> void:
 func test_move_several_at_once() -> void:
 	_record(hand)
 	_record(pile)
-	var cards: Array[CardNode3D] = [hand.cards[3], hand.cards[1]]
+	var cards: Array[CardNode3D] = [hand.get_card(3), hand.get_card(1)]
 	pile.add_cards(cards)
 	check(names(hand), "ACE", "hand")
 	check(names(pile), "DB", "pile keeps the given order")
 	check(_log, PackedStringArray(["Hand-DB", "Pile+DB@0"]), "signals")
-	check(pile.cards[0].get_parent(), pile, "parent")
+	check(pile.get_card(0).get_parent(), pile, "parent")
+
+
+func test_reading_the_cards() -> void:
+	check(hand.get_card_count(), 5, "count")
+	check(hand.get_card(0).name, "A", "first")
+	check(hand.get_card(-1).name, "E", "-1 is the last")
+	check(hand.get_card(-5).name, "A", "-5 is the first of five")
+	check(hand.get_card(5), null, "past the end")
+	check(hand.get_card(-6), null, "before the start")
+	check(hand.get_card_index(hand.get_card(2)), 2, "index")
+	var stranger := new_card("X")
+	check(hand.get_card_index(stranger), -1, "a card from elsewhere")
+	stranger.free()
+	var copy := hand.get_cards()
+	copy.clear()
+	check(names(hand), "ABCDE", "changing the copy leaves the zone alone")
 
 
 func test_reorder_and_set_order() -> void:
 	_record(hand)
-	hand.add_card(hand.cards[0], 2)
+	hand.add_card(hand.get_card(0), 2)
 	check(names(hand), "BCADE", "index does not count the moved card")
-	var reversed := hand.cards
+	var reversed := hand.get_cards()
 	reversed.reverse()
 	check(hand.set_order(reversed), true, "set_order")
 	check(names(hand), "EDACB", "reversed")
 	check(_log, PackedStringArray(["Hand~A@2", "Hand~EDACB@0"]), "signals")
-	hand.set_order(hand.cards)
+	hand.set_order(hand.get_cards())
 	check(_log.size(), 2, "no signal when nothing changes")
 
 
 func test_invalid_moves_change_nothing() -> void:
 	_record(hand)
 	_record(pile)
-	var a := hand.cards[0]
+	var a := hand.get_card(0)
 	var twice: Array[CardNode3D] = [a, a]
 	var one_bad: Array[CardNode3D] = [a, null]
 	var just_a: Array[CardNode3D] = [a]
@@ -67,7 +83,7 @@ func test_handlers_may_free_or_move() -> void:
 			for card in move.cards:
 				card.free()
 	)
-	pile.add_cards(hand.cards.slice(0, 2))
+	pile.add_cards(hand.get_cards().slice(0, 2))
 	check(names(hand), "CDE", "hand")
 	check(names(pile), "", "freed in the handler")
 
@@ -76,23 +92,23 @@ func test_handlers_may_free_or_move() -> void:
 	var middle := new_zone("Middle", Vector3(-8, 0, 0))
 	table.add_child(middle)
 	middle.cards_added.connect(func(move): discard.add_cards(move.cards))
-	middle.add_card(hand.cards[0])
+	middle.add_card(hand.get_card(0))
 	check(names(middle) + "/" + names(discard), "/C", "moved on in the handler")
 
 
 func test_lost_cards_close_the_gap() -> void:
 	_record(hand)
-	hand.cards[1].queue_free()
+	hand.get_card(1).queue_free()
 	await frames(2)
 	check(names(hand), "ACDE", "freed")
-	hand.cards[0].reparent(self)
+	hand.get_card(0).reparent(self)
 	await frames(1)
 	check(names(hand), "CDE", "given another parent")
 	check(_log.size(), 2, "signals")
 
 
 func test_remove_and_clear() -> void:
-	var a := hand.cards[0]
+	var a := hand.get_card(0)
 	var place := a.global_position
 	var just_a: Array[CardNode3D] = [a]
 	check(hand.remove_cards(just_a), true, "removed")
@@ -105,7 +121,7 @@ func test_remove_and_clear() -> void:
 
 
 func test_cards_fly_from_where_they_are() -> void:
-	var a := hand.cards[0]
+	var a := hand.get_card(0)
 	var before := a.global_position
 	pile.rotation = Vector3(-1.0, 0.4, 0.2)
 	pile.scale = Vector3.ONE * 1.5
@@ -125,7 +141,7 @@ func test_cards_fly_from_where_they_are() -> void:
 
 func test_settled_once_per_trip() -> void:
 	var count := [0]
-	var a := hand.cards[0]
+	var a := hand.get_card(0)
 	a.settled.connect(func(_card): count[0] += 1)
 	pile.add_card(a)
 	await settle()
@@ -140,14 +156,14 @@ func test_settled_once_per_trip() -> void:
 
 
 func test_stagger() -> void:
-	pile.add_cards(hand.cards, -1, 0.15)
+	pile.add_cards(hand.get_cards(), -1, 0.15)
 	await get_tree().create_timer(0.1).timeout
-	var waiting := pile.cards.filter(func(card): return card._delay > 0.0)
+	var waiting := pile.get_cards().filter(func(card): return card._time_until_move > 0.0)
 	check(waiting.size(), 4, "cards still waiting")
 
 
 func test_flip() -> void:
-	var a := hand.cards[0]
+	var a := hand.get_card(0)
 	a.face_up = false
 	await settle()
 	check(a.global_basis.z.dot(Vector3.BACK) < -0.99, true, "shows its back")
@@ -165,10 +181,10 @@ func test_layout_changes_move_cards() -> void:
 	hand.layout = layout
 	layout.gap = 2.0
 	await settle()
-	check_near(hand.cards[4].position, Vector3(8.75, 0, 0.04), 0.01, "wider, up to max_width")
+	check_near(hand.get_card(4).position, Vector3(8.75, 0, 0.04), 0.01, "wider, up to max_width")
 	layout.max_width = 1.0  # narrower than one card
 	await settle()
-	check(hand.cards[4].position.is_finite(), true, "too narrow")
+	check(hand.get_card(4).position.is_finite(), true, "too narrow")
 
 
 func test_zone_outside_the_tree() -> void:
@@ -178,18 +194,18 @@ func test_zone_outside_the_tree() -> void:
 	table.add_child(zone)
 	await frames(1)
 	check(names(zone), "XY", "cards")
-	check_near(zone.cards[0].position, Vector3(-1.5, 0, 0), 0.01, "in place")
+	check_near(zone.get_card(0).position, Vector3(-1.5, 0, 0), 0.01, "in place")
 
 
 func test_a_copy_of_a_zone_keeps_the_order() -> void:
 	hand.add_child(Node3D.new())  # not a card, so it may be anywhere
-	hand.add_card(hand.cards[0])
+	hand.add_card(hand.get_card(0))
 	hand.add_cards([new_card("X"), new_card("Y")], 2)
-	hand.add_card(hand.cards[6], 0)
+	hand.add_card(hand.get_card(6), 0)
 	check(names(hand), "ABCXYDE", "order")
 	var mixed: Array[CardNode3D] = []
 	for i: int in [4, 2, 0, 6, 1, 5, 3]:
-		mixed.append(hand.cards[i])
+		mixed.append(hand.get_card(i))
 	hand.set_order(mixed)
 	check(names(hand), "YCAEBDX", "mixed")
 	var copy: CardZone3D = hand.duplicate()
@@ -198,10 +214,10 @@ func test_a_copy_of_a_zone_keeps_the_order() -> void:
 
 
 func test_a_new_card_size_spaces_the_cards_again() -> void:
-	for card in hand.cards:
+	for card in hand.get_cards():
 		card.size = Vector2(1, 2)
 	await settle()
-	check_near(hand.cards[4].position, Vector3(3, 0, 0.04), 0.01, "closer together")
+	check_near(hand.get_card(4).position, Vector3(3, 0, 0.04), 0.01, "closer together")
 
 
 func test_spring_is_the_same_at_any_frame_rate() -> void:
@@ -252,6 +268,6 @@ func test_a_table_can_have_its_own_ready_and_process() -> void:
 	table.add_child(zone)
 	add_child(table)
 	await frames(2)
-	move_mouse(over(zone.cards[0]))
+	move_mouse(over(zone.get_card(0)))
 	await frames(3)
-	check(zone.cards[0]._is_hovered, true, "hover")
+	check(zone.get_card(0)._is_hovered, true, "hover")

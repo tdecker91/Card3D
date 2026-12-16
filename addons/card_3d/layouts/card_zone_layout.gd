@@ -1,3 +1,4 @@
+#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_zone_layout.svg")
 @abstract class_name CardZoneLayout

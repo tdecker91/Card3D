@@ -1,3 +1,4 @@
+#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_node_3d.svg")
 class_name CardNode3D
@@ -44,8 +45,9 @@ var zone: CardZone3D:
 
 # Everything below is also used by CardZone3D and CardTable3D, and is not for games.
 
-# The pose is where the card is, relative to its zone. Hover, flip and tilt are added on top of it
-# when the node's transform is written, so they never disturb each other.
+# The card's pose, relative to its zone, is _spring.value (position) and _rotation. Hover, flip and
+# tilt are kept apart and only added when the node's transform is written, so they never disturb
+# the pose or each other.
 var _zone: CardZone3D
 var _spring := Spring.new()
 var _rotation := Quaternion.IDENTITY
@@ -56,7 +58,7 @@ var _is_held := false  # a drag is moving this card, so it ignores its target
 var _is_travelling := false
 var _is_changing_parent := false
 var _appears_in_place := false  # new cards start in their slot instead of flying in
-var _delay := 0.0
+var _time_until_move := 0.0  # seconds before it flies to its slot in a new zone.
 
 var _hover_amount := 0.0
 var _flip_amount := 0.0  # 0 is face up, 1 is face down
@@ -69,7 +71,8 @@ var _hold_offset := Vector3.ZERO
 var _hold_twist := Quaternion.IDENTITY
 
 
-# Not _ready and _process, because a game's card that has its own would replace them.
+# Used instead of _ready and _process. If a game's card script had its own _ready or _process, Godot
+# would run that one and skip ours. With _notification, Godot runs both.
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_READY:
@@ -107,13 +110,13 @@ func _advance(delta: float) -> void:
 		_flip_amount = 0.0 if face_up else 1.0
 		set_process_internal(false)
 		return
-	if _delay > 0.0:
-		_delay -= delta
+	if _time_until_move > 0.0:
+		_time_until_move -= delta
 		return
 
-	var is_busy := false
+	var is_moving_to_slot := false
 	if not _is_held:
-		is_busy = _approach_target(delta)
+		is_moving_to_slot = _approach_target(delta)
 
 	var flip_goal := 0.0 if face_up else 1.0
 	var settle_time := _zone.settle_time
@@ -124,7 +127,7 @@ func _advance(delta: float) -> void:
 
 	_write_transform()
 
-	if is_busy or _is_held:
+	if is_moving_to_slot or _is_held:
 		return
 	if _is_travelling:
 		_is_travelling = false
@@ -140,7 +143,7 @@ func _advance(delta: float) -> void:
 
 ## Finishes all movement at once.
 func snap_to_target() -> void:
-	_delay = 0.0
+	_time_until_move = 0.0
 	_spring.value = _target.origin
 	_spring.velocity = Vector3.ZERO
 	_rotation = _target.basis.get_rotation_quaternion()
@@ -183,6 +186,8 @@ func _enter_zone(new_zone: CardZone3D, delay: float) -> void:
 		new_zone.add_child(self)
 		_is_changing_parent = false
 
+	# Measure the card's place and speed from the new zone, so that it stays put on screen and flies
+	# to its slot from there.
 	if can_place:
 		var to_zone := new_zone.global_transform.affine_inverse()
 		pose = to_zone * pose
@@ -190,7 +195,7 @@ func _enter_zone(new_zone: CardZone3D, delay: float) -> void:
 		_spring.velocity = to_zone.basis * speed
 		_rotation = pose.basis.get_rotation_quaternion()
 		_write_transform()  # or it may be drawn once at its old place in the new zone
-	_delay = delay
+	_time_until_move = delay
 	_wake()
 
 
@@ -218,15 +223,6 @@ func _set_target(target: Transform3D) -> void:
 	_target = target
 	_is_travelling = true
 	_wake()
-
-
-## Its zone moved, and the card should stay where it is.
-func _shift(change: Transform3D) -> void:
-	_spring.value = change * _spring.value
-	_spring.velocity = change.basis * _spring.velocity
-	_rotation = (change.basis.get_rotation_quaternion() * _rotation).normalized()
-	_target = change * _target
-	_write_transform()
 
 
 func _set_hovered(value: bool) -> void:
@@ -267,7 +263,7 @@ func _ease_into_hold() -> void:
 func _set_held(value: bool) -> void:
 	_is_held = value
 	_is_hold_new = value
-	_delay = 0.0
+	_time_until_move = 0.0
 	_tilt_goal = Vector2.ZERO
 	_is_travelling = true
 	_wake()

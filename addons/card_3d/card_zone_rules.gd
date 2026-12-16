@@ -1,3 +1,4 @@
+#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_zone_rules.svg")
 class_name CardZoneRules
@@ -17,8 +18,7 @@ extends Resource
 ## The player may drop cards in between the others. If not, dropped cards always go on the end, as
 ## in a solitaire column.
 @export var allow_insert := true
-## Most cards the player can fill the zone to. 0 means no limit. Cards that wait for an answer take
-## up room in both zones, so that it fits whatever the answer is.
+## Most cards the player can fill the zone to. 0 means no limit.
 @export_range(0, 100, 1, "or_greater") var capacity := 0
 
 
@@ -46,5 +46,5 @@ func can_release(_move: CardMove) -> bool:
 func can_accept(move: CardMove) -> bool:
 	if move.from_zone == move.to_zone:
 		return allow_reorder
-	var count := move.to_zone._count_with_expected() + move.cards.size()
+	var count := move.to_zone._cards.size() + move.cards.size()
 	return allow_drop and (capacity <= 0 or count <= capacity)

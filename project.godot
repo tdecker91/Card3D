@@ -1,10 +1,22 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
 config/name="Card3D"
-run/main_scene="res://games/menu.tscn"
-config/features=PackedStringArray("4.5")
+run/main_scene="res://addons/card_3d/examples/menu.tscn"
+config/features=PackedStringArray("4.7")
 
 [rendering]
 
