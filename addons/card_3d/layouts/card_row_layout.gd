@@ -1,4 +1,3 @@
-#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_row_layout.svg")
 class_name CardRowLayout

@@ -1,4 +1,3 @@
-#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_zone_rules.svg")
 class_name CardZoneRules
