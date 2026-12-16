@@ -156,7 +156,7 @@ func stir() -> void:
 			return
 		var from: CardZone3D = filled.pick_random()
 		places.erase(from)
-		if row.rules.capacity > 0 and row.get_card_count() >= row.rules.capacity:
+		if _is_row_full():
 			places.erase(row)
 		if places.is_empty():
 			return
@@ -186,29 +186,28 @@ func _return_to_deck(zone: CardZone3D) -> void:
 func _add_cards() -> void:
 	for suit in 4:
 		for rank in range(1, 14):
-			var card := _make_card(suit, rank)
+			var card := PlayingCard.new(suit, rank)
 			card.face_up = false
+			card.clicked.connect(_on_card_clicked)
+			all_cards.append(card)
 	var cards := all_cards.duplicate()
 	cards.shuffle()
 	deck.add_cards(cards)
 
 
-func _make_card(suit: int, rank: int) -> CardNode3D:
-	var card := PlayingCard.new(suit, rank)
-	card.clicked.connect(_on_card_clicked)
-	all_cards.append(card)
-	return card
-
-
 ## A click plays a card from a hand, or takes it back from the table.
 func _on_card_clicked(card: CardNode3D) -> void:
 	if hands.has(card.zone):
-		if row.rules.capacity > 0 and row.get_card_count() >= row.rules.capacity:
+		if _is_row_full():
 			_say("The row is full")
 		else:
 			row.add_card(card)
 	elif card.zone == row or card.zone == discard:
 		hands[seat].add_card(card)
+
+
+func _is_row_full() -> bool:
+	return row.rules.capacity > 0 and row.get_card_count() >= row.rules.capacity
 
 
 func _show_discard(value: bool) -> void:
@@ -253,7 +252,7 @@ func _add_player_settings() -> void:
 		box, "players.count", "Players", Vector3(1, MAX_PLAYERS, 1), 1, _set_player_count
 	)
 	_seat_choice = panel.add_choice(box, "players.seat", "Sit at", ["Player 1"], 0, _sit_at)
-	var ignore := func(_value): pass
+	var ignore := func(_value): pass  # deal() reads these when it runs
 	panel.add_slider(box, "deal.count", "Cards each deal", Vector3(1, 13, 1), 7, ignore)
 	panel.add_slider(box, "deal.gap", "Time between cards (s)", Vector3(0, 1, 0.01), 0.08, ignore)
 	var place := func(_value): _place_hands()
