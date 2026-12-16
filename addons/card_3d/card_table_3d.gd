@@ -20,10 +20,14 @@ signal drag_started(cards: Array[CardNode3D])
 signal drag_ended(cards: Array[CardNode3D])
 ## The held cards are over another zone now, or over none, which is null. Also emitted for the zone
 ## they come from, and with null when the drag ends. [param is_allowed] tells if the rules would let
-## them drop there.
-signal drag_target_changed(zone: CardZone3D, is_allowed: bool)
+## them drop there. In a zone whose drop mode is [constant CardZoneRules.TARGET], [param card] is
+## the card they are aimed at, or null between cards, and this is emitted again when it changes.
+signal drag_target_changed(zone: CardZone3D, is_allowed: bool, card: CardNode3D)
 ## The player moved cards to another zone, or to another place in the same one.
 signal cards_moved(move: CardMove)
+## The player dropped cards on [member CardMove.target_card], in a zone whose drop mode is
+## [constant CardZoneRules.TARGET]. Nothing moved: the cards are on their way back.
+signal cards_targeted(move: CardMove)
 ## The player dropped cards on another zone, and the rules said no. The cards are on their way back.
 signal drop_rejected(move: CardMove)
 
@@ -72,9 +76,12 @@ var _let_go: Array[CardNode3D] = []  # dropped, but drag_ended still has to repo
 
 var _target: CardZone3D  # the zone under the cursor
 var _target_index := -1
+var _target_card: CardNode3D  # the card aimed at, in a zone whose drop mode is TARGET
+var _is_aiming := false  # the drop mode of the zone under the cursor is TARGET
 var _is_target_allowed := false
 var _must_ask_again := false  # ask the rules again, even if the place under the pointer is the same
 var _reported_target := 0  # the last one in drag_target_changed, by id, as it may be freed
+var _reported_card := 0
 var _is_reported_allowed := false
 
 # --- Engine callbacks ---
@@ -251,13 +258,17 @@ func pick_up(card: CardNode3D) -> bool:
 
 
 ## Drops the held cards on a zone, following the rules. [param index] works as in
-## [method CardZone3D.add_cards]. Returns false if the drop is refused, and the cards go back.
+## [method CardZone3D.add_cards]. Returns false if the drop is refused, and the cards go back. In a
+## zone whose drop mode is [constant CardZoneRules.TARGET], use [method drop_on_card].
 func drop_on(zone: CardZone3D, index: int = -1) -> bool:
 	if _state != State.DRAGGING or not _zones.has(zone):
 		push_error("CardTable3D: drop_on needs held cards, and one of the table's zones.")
 		return false
 	if _is_on_held_card(zone):
 		push_error("CardTable3D: %s is on a held card, so it cannot be dropped there." % zone.name)
+		return false
+	if _get_drop_mode(zone) == CardZoneRules.DropMode.TARGET:
+		push_error("CardTable3D: %s aims at cards. Use drop_on_card instead." % zone.name)
 		return false
 	var room := zone._order_without(_held).size()
 	if index < -1 or index > room:
@@ -269,6 +280,23 @@ func drop_on(zone: CardZone3D, index: int = -1) -> bool:
 		)
 		return false
 	_set_target(zone, room if index == -1 else index)
+	return _drop()
+
+
+## Aims the held cards at [param card], in a zone whose drop mode is
+## [constant CardZoneRules.TARGET], following the rules. Returns false if the rules refuse it.
+## Either way, the held cards go back.
+func drop_on_card(card: CardNode3D) -> bool:
+	if _state != State.DRAGGING or not is_instance_valid(card) or not _zones.has(card._zone):
+		push_error("CardTable3D: drop_on_card needs held cards, and a card in the table's zones.")
+		return false
+	if _held.has(card) or _is_on_held_card(card._zone):
+		push_error("CardTable3D: %s is held, so it cannot be aimed at." % card.name)
+		return false
+	if _get_drop_mode(card._zone) != CardZoneRules.DropMode.TARGET:
+		push_error("CardTable3D: %s takes cards in. Use drop_on instead." % card._zone.name)
+		return false
+	_set_target(card._zone, -1, card)
 	return _drop()
 
 
@@ -350,16 +378,20 @@ func _drop() -> bool:
 		cancel_drag()
 		return false
 
-	var move := _make_move(zone, index)
+	var is_aiming := _is_aiming
+	var move := _make_move(zone, index, _target_card if is_instance_valid(_target_card) else null)
 	var is_allowed := _is_allowed(move)
-	var is_change := zone._order_with(_held, index) != zone._cards
+	var is_change := is_aiming or zone._order_with(_held, index) != zone._cards
 	var cards := _end_gesture()
 	_let_go = cards
 	# Rules are the game's code, so check that they left the cards alone
 	if cards != move.cards or not is_instance_valid(zone):
 		is_allowed = false
 
-	if is_allowed and is_change:
+	if is_aiming:
+		if is_allowed:
+			cards_targeted.emit(move)
+	elif is_allowed and is_change:
 		is_allowed = zone._place(move.cards, index, 0.0, true)
 		if is_allowed:
 			cards_moved.emit(move)
@@ -394,6 +426,8 @@ func _end_gesture() -> Array[CardNode3D]:
 	_source = null
 	_target = null
 	_target_index = -1
+	_target_card = null
+	_is_aiming = false
 	return cards
 
 
@@ -434,29 +468,52 @@ func _update_target() -> void:
 	if _pointer == _NO_POINTER:
 		return
 	var zone := _find_zone(_pointer_position)
-	_set_target(zone, _find_drop_index(zone) if zone else -1)
+	if not zone:
+		_set_target(null, -1)
+	elif _get_drop_mode(zone) == CardZoneRules.DropMode.TARGET:
+		_set_target(zone, -1, _find_card(_pointer_position, zone).get("card"))
+	else:
+		_set_target(zone, _find_drop_index(zone))
 
 
-func _set_target(zone: CardZone3D, index: int) -> void:
-	if zone and not zone._get_rules().allow_insert:
+## [param card] is the card aimed at, in a zone whose drop mode is TARGET.
+func _set_target(zone: CardZone3D, index: int, card: CardNode3D = null) -> void:
+	var mode := _get_drop_mode(zone) if zone else CardZoneRules.DropMode.INSERT
+	if _state != State.DRAGGING:
+		return  # the rules changed something that ended the drag
+	if mode == CardZoneRules.DropMode.END:
 		index = zone._order_without(_held).size()
-	var is_same_place := zone == _target and index == _target_index and not _must_ask_again
+	if mode != CardZoneRules.DropMode.TARGET:
+		card = null
+	var is_same_place := (
+		zone == _target
+		and index == _target_index
+		and card == _target_card
+		and (mode == CardZoneRules.DropMode.TARGET) == _is_aiming
+		and not _must_ask_again
+	)
 	var was_allowed := _is_target_allowed
 	_must_ask_again = false
 	if zone != _target:
 		if _target and _target != _source:
 			_target._end_preview()
-		for card in _held:
-			card._ease_into_hold()  # the new zone may have another height or angle
+		for held in _held:
+			held._ease_into_hold()  # the new zone may have another height or angle
 	_target = zone
 	_target_index = index
-	_is_target_allowed = zone != null and _is_allowed(_make_move(zone, index))
+	_target_card = card
+	_is_aiming = mode == CardZoneRules.DropMode.TARGET
+	_is_target_allowed = zone != null and _is_allowed(_make_move(zone, index, card))
 	if _state != State.DRAGGING:
 		return  # the rules changed something that ended the drag
 	if is_same_place and _is_target_allowed == was_allowed:
 		return
 
-	if _is_target_allowed:
+	if _is_aiming:
+		_source._end_preview()  # the held cards will go back
+		if zone != _source:
+			zone._end_preview()
+	elif _is_target_allowed:
 		zone._preview(zone._order_with(_held, index))
 		if zone != _source:
 			_source._preview(_source._order_without(_held))
@@ -469,12 +526,20 @@ func _set_target(zone: CardZone3D, index: int) -> void:
 
 func _report_target() -> void:
 	var id := _target.get_instance_id() if _target else 0
+	var card_id := _target_card.get_instance_id() if is_instance_valid(_target_card) else 0
 	var is_allowed := _target != null and _is_target_allowed
-	if id == _reported_target and is_allowed == _is_reported_allowed:
+	if id == _reported_target and card_id == _reported_card and is_allowed == _is_reported_allowed:
 		return
 	_reported_target = id
+	_reported_card = card_id
 	_is_reported_allowed = is_allowed
-	drag_target_changed.emit(_target, is_allowed)
+	drag_target_changed.emit(
+		_target, is_allowed, _target_card if is_instance_valid(_target_card) else null
+	)
+
+
+func _get_drop_mode(zone: CardZone3D) -> CardZoneRules.DropMode:
+	return zone._get_rules().get_drop_mode(_make_move(zone, -1))
 
 
 func _is_allowed(move: CardMove) -> bool:
@@ -483,7 +548,7 @@ func _is_allowed(move: CardMove) -> bool:
 	return move.to_zone._get_rules().can_accept(move)
 
 
-func _make_move(zone: CardZone3D, index: int) -> CardMove:
+func _make_move(zone: CardZone3D, index: int, target: CardNode3D = null) -> CardMove:
 	var move := CardMove.new()
 	move.cards = _held.duplicate()
 	move.from_zone = _source
@@ -491,6 +556,7 @@ func _make_move(zone: CardZone3D, index: int) -> CardMove:
 		move.from_indices.append(_source._cards.find(card))
 	move.to_zone = zone
 	move.to_index = index
+	move.target_card = target
 	move.by_player = true
 	return move
 
@@ -558,20 +624,24 @@ func _get_held_basis(below: CardZone3D) -> Basis:
 
 ## Returns the card nearest to the camera as "card", and where it was hit as "offset". Empty if
 ## there is none. Cards are tested where they rest, so one that lifts on hover does not slip away.
-func _find_card(at: Vector2) -> Dictionary:
+## Held cards are left out. With [param only], looks in that zone alone.
+func _find_card(at: Vector2, only: CardZone3D = null) -> Dictionary:
 	var ray := _get_ray(at)
 	if ray.is_empty():
 		return {}
 	var result := {}
 	var nearest := INF
-	for zone in _zones:
+	var zones := _zones
+	if only:
+		zones = [only]
+	for zone in zones:
 		if not zone.is_visible_in_tree():
 			continue
 		for i in zone._cards.size():
 			var card := zone._cards[i]
 			var pose := zone.global_transform * zone._slots[i]
 			var hit: Variant = _hit(ray, pose)
-			if hit == null or not card.visible:
+			if hit == null or not card.visible or _held.has(card):
 				continue
 			var distance: float = ray.origin.distance_to(hit)
 			if distance >= nearest:

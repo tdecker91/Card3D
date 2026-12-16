@@ -1,5 +1,5 @@
 extends CardZoneRules
-## Dropping a card on an enemy attacks it. The game decides what happens to the card afterwards.
+## Dropping a card on an enemy attacks it. Its drop mode is TARGET, so the card does not move.
 
 const CreatureCard := preload("res://addons/card_3d/examples/battle/creature_card.gd")
 
@@ -9,8 +9,7 @@ func can_drag(_card: CardNode3D, _zone: CardZone3D) -> bool:
 
 
 func can_accept(move: CardMove) -> bool:
-	var card: CreatureCard = move.cards[0]
-	return move.to_zone.get_card_count() > 0 and can_hit(card, move.to_zone.get_card(0))
+	return super(move) and can_hit(move.cards[0], move.target_card)
 
 
 static func can_hit(card: CreatureCard, enemy: CreatureCard) -> bool:

@@ -245,7 +245,7 @@ func test_battle_cards_cost_energy() -> void:
 	check(_drag(game, game.hand, 0, game.lane), true, "play an owl")
 	check(game.energy, 1, "energy left")
 	check(game.hand.get_card_count(), cards_before, "the owl drew a card")
-	check(_drag(game, game.hand, 0, game.ghost_zone), false, "attack from the hand")
+	check(_drag(game, game.hand, 0, game.ghost), false, "attack from the hand")
 
 
 func test_battle_creatures_rest_then_attack_and_come_back() -> void:
@@ -254,22 +254,22 @@ func test_battle_creatures_rest_then_attack_and_come_back() -> void:
 	_arrange(game.hand, [spider])
 	game._update()
 	check(_drag(game, game.hand, 0, game.lane), true, "play a spider")
-	check(_drag(game, game.lane, 0, game.ghost_zone), false, "attack at once")
+	check(_drag(game, game.lane, 0, game.ghost), false, "attack at once")
 	game.end_turn()
 	spider.health = 3
 
 	var health := game.ghost.health
-	check(_drag(game, game.lane, 0, game.ghost_zone), true, "attack")
+	check(_drag(game, game.lane, 0, game.ghost), true, "attack")
 	check(game.ghost.health, health - 2, "ghost health")
 	check(game.lane.get_card(0) == spider, true, "back on the board")
-	check(_drag(game, game.lane, 0, game.ghost_zone), false, "attack twice")
+	check(_drag(game, game.lane, 0, game.ghost), false, "attack twice")
 	game.end_turn()
 	check(game.ghost.health, health - 3, "poison")
 
 
 func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.spots[1].get_card(0)
+	var wisp: CreatureCard = game.get_enemies()[1]
 	game.energy = 20
 	var owl := _creature("owl")
 	_arrange(game.hand, [_creature("fireball"), _creature("dragon")])
@@ -282,16 +282,16 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	check(wisp.edge, CreatureCard.Edge.NONE, "a spell cannot hit a wisp")
 	game.table._set_target(game.hand, 0)
 	check(game._arrow.visible, false, "still a card")
-	game.table._set_target(game.ghost_zone, 0)
+	game.table._set_target(game.enemies, -1, game.ghost)
 	check(game._arrow.visible, true, "an arrow outside the hand")
 	check(game.ghost.edge, CreatureCard.Edge.AIMED, "over the ghost")
-	game.table._set_target(game.spots[1], 0)
+	game.table._set_target(game.enemies, -1, wisp)
 	check(game.ghost.edge, CreatureCard.Edge.TARGET, "left the ghost")
 	check(game._arrow.is_blocked, true, "the wisp refuses")
 	game.table._set_target(game.hand, 0)
 	check(game._arrow.visible, false, "a card again")
-	game.table._set_target(game.spots[1], 0)
-	check(game.table.drop_on(game.spots[1]), false, "refused")
+	game.table._set_target(game.enemies, -1, wisp)
+	check(game.table.drop_on_card(wisp), false, "refused")
 	check(game.hand.get_card_count(), 2, "the spell is back")
 	check(game._arrow.visible, false, "no arrow left")
 	check(game.ghost.edge, CreatureCard.Edge.NONE, "no edges left")
@@ -299,16 +299,26 @@ func test_battle_shows_the_enemy_that_would_be_hit() -> void:
 	game.table.pick_up(owl)
 	check(game._arrow.visible, true, "creatures aim at once")
 	check(wisp.edge, CreatureCard.Edge.TARGET, "a creature can hit a wisp")
-	check(game.table.drop_on(game.spots[1]), true, "attack")
+	check(game.table.drop_on_card(wisp), true, "attack")
 	check(game._arrow.visible, false, "no arrow after the attack")
 	check(wisp.health, 2, "hit")
 	game.energy = 20
 
 	game._update()
 	game.table.pick_up(game.hand.get_card(1))
-	game.table._set_target(game.ghost_zone, 0)
+	game.table._set_target(game.enemies, -1, game.ghost)
 	check(game.ghost.edge, CreatureCard.Edge.NONE, "a creature from the hand cannot hit")
 	game.table.cancel_drag()
+
+
+func test_battle_wisps_join_both_sides_of_the_ghost() -> void:
+	var game := _open_battle(1)
+	for i in 3:
+		game._add_enemy("wisp")
+	check(game.enemies.get_card_index(game.ghost), 2, "the ghost is in the middle")
+	for i in 20:
+		game._choose_plan()
+		check(game.plan != Battle.Plan.SUMMON, true, "no room for another wisp")
 
 
 ## CI fails on script errors, which is what this used to cause.
@@ -317,7 +327,7 @@ func test_battle_can_be_left_while_aiming() -> void:
 	_arrange(game.hand, [_creature("fireball")])
 	game._update()
 	game.table.pick_up(game.hand.get_card(0))
-	game.table._set_target(game.ghost_zone, 0)
+	game.table._set_target(game.enemies, -1, game.ghost)
 	game.queue_free()
 	await frames(2)
 	check(is_instance_valid(game), false, "gone")
@@ -325,7 +335,7 @@ func test_battle_can_be_left_while_aiming() -> void:
 
 func test_battle_effects() -> void:
 	var game := _open_battle(1)
-	var wisp: CreatureCard = game.spots[1].get_card(0)
+	var wisp: CreatureCard = game.get_enemies()[1]
 	wisp.health = 2
 	game.energy = 20
 	_arrange(game.hand, [_creature("devil"), _creature("fireball"), _creature("dragon")])
@@ -333,14 +343,18 @@ func test_battle_effects() -> void:
 
 	check(_drag(game, game.hand, 0, game.lane), true, "play a devil")
 	check(_drag(game, game.hand, 0, game.lane), false, "a spell on the board")
-	check(_drag(game, game.hand, 0, game.ghost_zone), true, "fireball")
+	check(_drag(game, game.hand, 0, game.ghost), true, "fireball")
 	check(game.ghost.health, Cards.ALL.ghost.health - 4, "fireball damage")
-	check(game.ghost_zone.get_card_count(), 1, "the spell is gone")
+	check(
+		game.hand.get_cards().any(func(c): return c.kind == "fireball"), false, "the spell is gone"
+	)
 	check(_drag(game, game.hand, 0, game.lane), true, "play a dragon")
 	check(game.ghost.health, Cards.ALL.ghost.health - 6, "dragon damage")
 	check(wisp.is_queued_for_deletion(), true, "the dragon killed the wisp")
-	check(game.lane.get_card(0).kind, "devil", "the devil is still first")
-	check(_drag(game, game.lane, 0, game.ghost_zone), true, "a devil attacks at once")
+	var devil := game.lane.get_cards().filter(func(card): return card.kind == "devil")
+	check(devil.size(), 1, "the devil survived")
+	var at := game.lane.get_card_index(devil[0])
+	check(_drag(game, game.lane, at, game.ghost), true, "a devil attacks at once")
 
 
 func test_battle_turtle_takes_the_hits() -> void:
@@ -476,7 +490,7 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 			# Kill wisps where it costs little, and otherwise hit the ghost
 			var is_wisp := enemy != game.ghost
 			var is_good := is_wisp and card.attack >= enemy.health and card.kind != "spider"
-			options.append([card, enemy.zone, 20 if is_good else (0 if is_wisp else 10)])
+			options.append([card, enemy, 20 if is_good else (0 if is_wisp else 10)])
 	if options.is_empty():
 		return false
 	var choice: Array = options.pick_random()
@@ -504,16 +518,19 @@ func _open_battle(game_seed: int) -> Battle:
 	return game
 
 
-## Picks up a card and drops it somewhere in a zone, following the rules. Returns true if
-## the move was allowed.
-func _drag(game: Node, from: CardZone3D, index: int, to: CardZone3D) -> bool:
+## Picks up a card and drops it somewhere in a zone, or on a card, following the rules. Returns
+## true if the move was allowed.
+func _drag(game: Node, from: CardZone3D, index: int, to: Object) -> bool:
 	var game_table: CardTable3D = game.table
 	if not game_table.pick_up(from.get_card(index)):
 		return false
+	if to is CardNode3D:
+		return game_table.drop_on_card(to)
+	var zone: CardZone3D = to
 	# The picked card comes with the ones on top of it, and they do not count where they came from
 	var held := from.get_card_count() - index
-	var room := to.get_card_count() - (held if to == from else 0)
-	return game_table.drop_on(to, randi() % (room + 1))
+	var room := zone.get_card_count() - (held if zone == from else 0)
+	return game_table.drop_on(zone, randi() % (room + 1))
 
 
 func _creature(kind: String) -> CreatureCard:
