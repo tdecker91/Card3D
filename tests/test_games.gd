@@ -179,6 +179,8 @@ func test_playground_settings_never_lose_a_card() -> void:
 			others = [not first]
 		elif key.ends_with(".shape"):
 			others = [0, 1, 2, 3]
+		elif key.ends_with(".drop_mode"):
+			others = [0, 1, 2]
 		elif key != "time.speed":
 			others = [-1000.0, 1000.0] if key != "players.seat" else [0]
 		for value: Variant in others + [first]:
@@ -199,6 +201,29 @@ func test_playground_settings_never_lose_a_card() -> void:
 	check(game.panel.describe_changes(), "", "nothing differs after a reset")
 	game.gather()
 	check(game.deck.get_card_count(), 52, "everything is in the deck")
+
+
+func test_playground_aims_at_a_card_on_the_row() -> void:
+	var game := _open_playground()
+	game.camera.make_current()
+	camera = game.camera
+	game.panel.set_value("camera.glide_time", 0.0)
+	game.panel.set_value("deal.gap", 0.0)
+	game.panel.set_value("row.rules.drop_mode", CardZoneRules.DropMode.TARGET)
+	game.deal()
+	game.row.add_card(game.deck.get_card(-1))
+	await settle()
+	var target := game.row.get_card(0)
+	var face_up := target.face_up
+	var card := game.hands[0].get_card(2)
+	await drag(over(card), over(target))
+	check(game._aim_mark.visible, true, "the aimed card is marked")
+	release(over(target))
+	check(card.zone, game.hands[0], "the card went back")
+	check(game.row.get_card_count(), 1, "nothing joined the row")
+	check(target.face_up, not face_up, "the aimed card turned over")
+	check(game._aim_mark.visible, false, "no mark after the drop")
+	game.free()
 
 
 func test_playground_drags_from_any_seat() -> void:

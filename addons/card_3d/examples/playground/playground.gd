@@ -11,6 +11,8 @@ const OrbitCamera := preload("res://addons/card_3d/examples/playground/orbit_cam
 const MAX_PLAYERS := 6
 const FIRST_TABLE_SIZE := Vector2(17.0, 8.2)  # half its width and depth
 const SHAPES: PackedStringArray = ["Fan", "Line", "Column", "Pile"]
+## In the order of CardZoneRules.DropMode.
+const DROP_MODES: PackedStringArray = ["In between", "On the end", "On a card"]
 ## Name, lowest, highest and step of the settings that each shape has.
 const SHAPE_SETTINGS: Array[Array] = [
 	[
@@ -43,6 +45,7 @@ var seat := 0  # the player whose hand is in front of the camera
 
 var _seat_choice: OptionButton
 var _work := 0  # dealing and stirring stop when something else starts
+var _aim_mark := MeshInstance3D.new()  # glows behind the card that held cards are aimed at
 
 @onready var table: CardTable3D = $Table
 @onready var deck: CardZone3D = $Table/Deck
@@ -77,6 +80,9 @@ func _ready() -> void:
 		func(move: CardMove): _say("Moved %d to %s" % [move.cards.size(), move.to_zone.name])
 	)
 	table.drop_rejected.connect(func(move: CardMove): _say("%s said no" % move.to_zone.name))
+	table.cards_targeted.connect(_on_cards_targeted)
+	table.drag_target_changed.connect(_on_drag_target_changed)
+	_add_aim_mark()
 	deal()
 
 
@@ -404,6 +410,14 @@ func _add_rule_settings() -> void:
 		row.rules.capacity,
 		func(value): row.rules.capacity = int(value)
 	)
+	panel.add_choice(
+		box,
+		"row.rules.drop_mode",
+		"Drops on the row go",
+		DROP_MODES,
+		row.rules.drop_mode,
+		func(value): row.rules.drop_mode = value
+	)
 	for setting: Array in [
 		["allow_drag", "Take cards from hands"],
 		["allow_drop", "Drop cards on hands"],
@@ -417,14 +431,13 @@ func _add_rule_settings() -> void:
 			true,
 			func(value): hands[0].rules.set(property, value)
 		)
-	panel.add_switch(
+	panel.add_choice(
 		box,
 		"hand.rules.drop_mode",
-		"Drop in between in hands",
-		true,
-		func(value):
-			var mode := CardZoneRules.DropMode.INSERT if value else CardZoneRules.DropMode.END
-			hands[0].rules.drop_mode = mode
+		"Drops on hands go",
+		DROP_MODES,
+		hands[0].rules.drop_mode,
+		func(value): hands[0].rules.drop_mode = value
 	)
 
 
@@ -523,6 +536,35 @@ func _copy_changes() -> void:
 		return
 	DisplayServer.clipboard_set(changes)
 	_say("Copied %d changes" % changes.split("\n").size())
+
+
+## In a zone whose drop mode is "On a card", dropping on a card turns it over. A game would attack
+## it or cast a spell on it.
+func _on_cards_targeted(move: CardMove) -> void:
+	move.target_card.face_up = not move.target_card.face_up
+	_say("Dropped %s on %s" % [move.cards[0].name, move.target_card.name])
+
+
+## Shows the card that held cards are aimed at: yellow if the rules allow it, grey if not.
+func _on_drag_target_changed(_zone: CardZone3D, is_allowed: bool, card: CardNode3D) -> void:
+	_aim_mark.visible = card != null
+	if not card:
+		return
+	_aim_mark.global_transform = card.global_transform.translated_local(Vector3(0, 0, -0.01))
+	var paint: StandardMaterial3D = _aim_mark.mesh.material
+	paint.albedo_color = Color(1.0, 0.85, 0.2, 0.9) if is_allowed else Color(0.6, 0.6, 0.6, 0.7)
+
+
+func _add_aim_mark() -> void:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mesh := QuadMesh.new()
+	mesh.size = all_cards[0].size + Vector2(0.3, 0.3)
+	mesh.material = paint
+	_aim_mark.mesh = mesh
+	_aim_mark.visible = false
+	add_child(_aim_mark)
 
 
 func _say(text: String) -> void:
