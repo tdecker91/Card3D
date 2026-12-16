@@ -1,0 +1,294 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/solitaire.gd" id="1"]
+[ext_resource type="Script" path="res://addons/card_3d/card_zone_3d.gd" id="2"]
+[ext_resource type="Script" path="res://addons/card_3d/layouts/card_pile_layout.gd" id="3"]
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/column_layout.gd" id="4"]
+[ext_resource type="Script" path="res://addons/card_3d/card_zone_rules.gd" id="5"]
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/top_card_rules.gd" id="6"]
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/foundation_rules.gd" id="7"]
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/column_rules.gd" id="8"]
+[ext_resource type="Script" path="res://addons/card_3d/card_table_3d.gd" id="9"]
+[ext_resource type="Script" path="res://addons/card_3d/examples/menu_button.gd" id="10"]
+
+[ext_resource type="Script" path="res://addons/card_3d/examples/solitaire/win_animation.gd" id="11"]
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.08, 0.16, 0.13, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.55
+
+[sub_resource type="StandardMaterial3D" id="felt"]
+albedo_color = Color(0.16, 0.36, 0.26, 1)
+roughness = 1.0
+
+[sub_resource type="QuadMesh" id="board"]
+material = SubResource("felt")
+size = Vector2(80, 50)
+
+[sub_resource type="Resource" id="pile"]
+script = ExtResource("3")
+
+[sub_resource type="Resource" id="column"]
+script = ExtResource("4")
+
+[sub_resource type="Resource" id="stock_rules"]
+script = ExtResource("5")
+allow_drag = false
+allow_drop = false
+
+[sub_resource type="Resource" id="waste_rules"]
+script = ExtResource("6")
+allow_drop = false
+
+[sub_resource type="Resource" id="foundation_rules"]
+script = ExtResource("7")
+
+[sub_resource type="Resource" id="column_rules"]
+script = ExtResource("8")
+drop_mode = 1
+
+[sub_resource type="StandardMaterial3D" id="marker_colour"]
+albedo_color = Color(0.11, 0.27, 0.19, 1)
+roughness = 1.0
+
+[sub_resource type="QuadMesh" id="marker"]
+material = SubResource("marker_colour")
+size = Vector2(2.6, 3.6)
+
+[node name="Solitaire" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, -1.3, 21.5)
+fov = 50.0
+near = 1.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5, 0.35, 0)
+light_energy = 0.7
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Felt" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.05)
+mesh = SubResource("board")
+
+[node name="StraightView" type="Marker3D" parent="."]
+position = Vector3(0, -1.3, 21.5)
+
+[node name="TableView" type="Marker3D" parent="."]
+position = Vector3(0, -15, 15.5)
+rotation = Vector3(0.716542, 0, 0)
+
+[node name="Table" type="Node3D" parent="."]
+script = ExtResource("9")
+
+[node name="Stock" type="Node3D" parent="Table"]
+position = Vector3(-9.6, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("stock_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Stock"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Waste" type="Node3D" parent="Table"]
+position = Vector3(-6.4, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("waste_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Waste"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Foundation1" type="Node3D" parent="Table"]
+position = Vector3(0, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("foundation_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Foundation1"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Foundation2" type="Node3D" parent="Table"]
+position = Vector3(3.2, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("foundation_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Foundation2"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Foundation3" type="Node3D" parent="Table"]
+position = Vector3(6.4, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("foundation_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Foundation3"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Foundation4" type="Node3D" parent="Table"]
+position = Vector3(9.6, 6, 0)
+script = ExtResource("2")
+layout = SubResource("pile")
+rules = SubResource("foundation_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Foundation4"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column1" type="Node3D" parent="Table"]
+position = Vector3(-9.6, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 1
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column1"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column2" type="Node3D" parent="Table"]
+position = Vector3(-6.4, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 2
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column2"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column3" type="Node3D" parent="Table"]
+position = Vector3(-3.2, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 3
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column3"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column4" type="Node3D" parent="Table"]
+position = Vector3(0, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 4
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column4"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column5" type="Node3D" parent="Table"]
+position = Vector3(3.2, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 5
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column5"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column6" type="Node3D" parent="Table"]
+position = Vector3(6.4, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 6
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column6"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="Column7" type="Node3D" parent="Table"]
+position = Vector3(9.6, 1.8, 0)
+script = ExtResource("2")
+layout = SubResource("column")
+rules = SubResource("column_rules")
+drop_margin = 0.25
+preview_count = 7
+
+[node name="Marker" type="MeshInstance3D" parent="Table/Column7"]
+position = Vector3(0, 0, -0.03)
+mesh = SubResource("marker")
+
+[node name="WinAnimation" type="Node3D" parent="."]
+script = ExtResource("11")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="UI"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 162.0
+offset_bottom = 60.0
+
+[node name="Controls" type="VBoxContainer" parent="UI/Panel"]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NewGame" type="Button" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "New game"
+
+[node name="Undo" type="Button" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Undo"
+
+[node name="View" type="Button" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Table view"
+toggle_mode = true
+
+[node name="Win" type="Button" parent="UI/Panel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Show the win"
+
+[node name="Menu" type="Button" parent="UI/Panel/Controls"]
+layout_mode = 2
+focus_mode = 0
+text = "Menu"
+script = ExtResource("10")

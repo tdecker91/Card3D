@@ -1,43 +1,108 @@
 # Card3D
 
-This is a simple and handy library for managing 3D cards in Godot. With drag-and-drop support, you can easily move and reorder cards within and between collections. Look and feel inspired by Hearthstone.
+A simple and handy library for managing 3D cards in Godot. Hands, piles and rows of cards, with drag and drop between them.
+Look and feel inspired by Hearthstone.
 
-This library is designed to be flexible and extendable for any card game. It offers a basic framework that you can easily adapt to suit your specific needs.
+It is built to fit any card game: the library handles the cards, layouts and dragging, and your game supplies the rules.
 
 ## Features
 
-- **Card3D**: Represents an individual card node.
-- **CardCollection3D**: Manages a collection of Card3D objects, supporting adding, removing, and reordering of cards.
-  - optional different layouts (pile, fan, line)
-  - configurable dropzone settings
-- **DragController**: Handles the drag-and-drop operations across multiple card collections.
+- **CardTable3D**: lets the player hover, click and drag the cards in every zone below it.
+- **CardZone3D**: an ordered group of cards, such as a hand, a pile or a row.
+  - layouts: fan, row, pile and cascade, or your own
+  - rules for what can be dragged and dropped, and where drops go: in between, on the end, or onto a card
+- **CardNode3D**: a single card. Put your own meshes inside it.
+- Works from any camera angle, with mouse or touch.
+- Editor support: zones preview their layout, warn about setup mistakes, and every class has built-in help (F1).
 
 ## Screenshots
 
-![Card Collection Overview](https://raw.githubusercontent.com/tdecker91/Card3D/main/screenshots/screenshot_1.png)
+![Solitaire](screenshots/solitaire.jpg)
 
-![Solitaire Example](https://raw.githubusercontent.com/tdecker91/Card3D/main/screenshots/screenshot_4.png)
+![Battle](screenshots/battle.jpg)
 
-![Different Style Example](https://raw.githubusercontent.com/tdecker91/Card3D/main/screenshots/screenshot_6.png)
+![Playground](screenshots/playground.jpg)
 
 ## Installation
 
-import the asset from the Godot asset library into an existing project
+Import the asset from the Godot Asset Library into an existing project, or copy `addons/card_3d/` from this repository. There
+is no plugin to enable. Requires Godot 4.5 or later.
+
+Upgrading from 3.x? See [MIGRATION.md](MIGRATION.md).
 
 ## Usage
 
-1. Create a new scene that inherits from `Card3D` and extend the `Card3D` script. This allows you to create your own card meshes and textures. (You can also use the example textures included.)
-2. Add an instance of `DragController` to your scene.
-3. Add one or more instances of `CardCollection3D` as children of the `DragController`.
-4. Configure the drop settings for the card collections.
-5. Add a script that instantiates `Card3D` nodes and adds them to the collections.
+1. Add a `CardTable3D` to your scene.
+2. Add one or more `CardZone3D` nodes below it, and pick a layout for each in the Inspector.
+3. Make your cards: a `CardNode3D` with your meshes inside it, facing +Z.
+4. Add cards to the zones from code with `add_card`.
+5. Write your game's rules by extending `CardZoneRules`, and connect to the table's signals such as `cards_moved`.
+
+A complete scene in one script: attach it to a `Node3D` and run it.
+
+```gdscript
+extends Node3D
 
 
-## Contributing
+func _ready() -> void:
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 0, 14)
+	add_child(camera)
+	add_child(DirectionalLight3D.new())
 
-See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for guidelines and instructions.
+	# The table lets the player use every zone below it
+	var table := CardTable3D.new()
+	add_child(table)
+
+	var hand := CardZone3D.new()
+	hand.name = "Hand"
+	hand.layout = CardFanLayout.new()
+	hand.position = Vector3(0, -3, 0)
+	table.add_child(hand)
+
+	var pile := CardZone3D.new()
+	pile.name = "Pile"
+	pile.layout = CardPileLayout.new()
+	pile.position = Vector3(0, 3, 0)
+	table.add_child(pile)
+
+	for i in 5:
+		hand.add_card(make_card(str(i + 1)))
+
+	table.cards_moved.connect(
+		func(move: CardMove): print("%s went to the %s" % [move.cards[0].name, move.to_zone.name])
+	)
+
+
+## A card is any Node3D content inside a CardNode3D, facing +Z. Here: a coloured card with a number.
+func make_card(text: String) -> CardNode3D:
+	var card := CardNode3D.new()
+	card.name = text
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color.from_hsv(randf(), 0.35, 1.0)
+	var quad := QuadMesh.new()
+	quad.size = card.size
+	quad.material = paint
+	var face := MeshInstance3D.new()
+	face.mesh = quad
+	card.add_child(face)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 160
+	label.modulate = Color.BLACK
+	label.position.z = 0.01
+	card.add_child(label)
+	return card
+```
+
+The examples in `addons/card_3d/examples/` show whole games: solitaire, a creature battle, an online card game, and a
+playground to tune how cards feel. Open `menu.tscn` to try them.
 
 ## Acknowledgements
 
+- Playing cards redrawn after [Kenney's Boardgame Pack](https://www.kenney.nl/assets/boardgame-pack). See
+  [CREDITS](addons/card_3d/CREDITS.md).
 
-- Assets used from [Kenney's Boardgame Pack](https://www.kenney.nl/assets/boardgame-pack)
+## License
+
+MIT, see [LICENSE](LICENSE).

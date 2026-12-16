@@ -1,6 +1,0 @@
-[gd_resource type="StandardMaterial3D" format=3 uid="uid://c0ca4qu6bj7l"]
-
-[ext_resource type="Texture2D" uid="uid://bfxjga0i0c3oc" path="res://addons/card_3d/examples/battle/assets/ghost-card.svg" id="1_iefxt"]
-
-[resource]
-albedo_texture = ExtResource("1_iefxt")

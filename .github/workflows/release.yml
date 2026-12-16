@@ -15,13 +15,6 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Move License to Addon Folder for Packaging
-        run: |
-          # Move LICENSE from the root into the addon folder 
-          # so it is located inside the addon package structure for the zip.
-          mkdir -p addons/card_3d
-          mv LICENSE addons/card_3d/LICENSE.txt
-
       - name: Create Asset Zip Archive
         run: |
           # Extract the version tag (e.g., v1.0.0) from the GitHub Actions environment
@@ -45,5 +38,7 @@ jobs:
         with:
           files: ${{ env.ZIP_FILE }}
           overwrite_files: true
+          # A tag with a suffix, like v4.0.0-beta1, makes a pre-release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

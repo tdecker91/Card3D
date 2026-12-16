@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install "gdtoolkit==4.*"
+      - run: gdlint addons reel tests
+      - run: gdformat --check --line-length 100 addons reel tests
+
+  test:
+    name: Tests (Godot ${{ matrix.godot }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: ["4.5.2", "4.7.2"]
+    container:
+      image: barichello/godot-ci:${{ matrix.godot }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import
+        run: godot --headless --path . --import
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/run_tests.gd 2>&1 | tee tests.log
+          # A script error inside a test does not change the exit code.
+          if grep -q "SCRIPT ERROR" tests.log; then exit 1; fi
+      - name: Run the menu, the games and the playground
+        shell: bash
+        run: |
+          for scene in addons/card_3d/examples/menu addons/card_3d/examples/solitaire/solitaire addons/card_3d/examples/battle/battle addons/card_3d/examples/online/online addons/card_3d/examples/playground/playground; do
+            godot --headless --path . "res://$scene.tscn" --quit-after 120 2>&1 | tee -a demo.log
+          done
+          if grep -q "SCRIPT ERROR" demo.log; then exit 1; fi
