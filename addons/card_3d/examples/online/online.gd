@@ -8,6 +8,7 @@ extends Node3D
 
 const NetCard := preload("res://addons/card_3d/examples/online/net_card.gd")
 const PretendServer := preload("res://addons/card_3d/examples/online/pretend_server.gd")
+const DiscardRules := preload("res://addons/card_3d/examples/online/discard_rules.gd")
 
 var is_my_turn := false
 var is_over := false
@@ -22,6 +23,7 @@ var _is_drawing := false
 @onready var other_hand: CardZone3D = $Table/OtherHand
 @onready var deck: CardZone3D = $Table/Deck
 @onready var discard: CardZone3D = $Table/Discard
+@onready var discard_rules: DiscardRules = discard.rules
 @onready var status: Label = %Status
 
 
@@ -79,13 +81,13 @@ func _on_received(message: Dictionary) -> void:
 			_show_start(message)
 		"played":
 			if message.player == 0:
-				_finish_my_move(message.id)
+				_answer_my_move(message.id, true)
 			else:
 				_show_other_play(message.card, message.index)
 		"drew":
 			_show_draw(message.player, message.card)
 		"refused":
-			_undo_my_move(message.id)
+			_answer_my_move(message.id, false)
 			_is_drawing = false
 			_set_my_turn(true)
 			status.text = "%s. Try again" % message.reason
@@ -98,19 +100,15 @@ func _on_received(message: Dictionary) -> void:
 			status.text = "You won!" if message.winner == 0 else "The other player won"
 
 
-func _finish_my_move(id: int) -> void:
-	var move := _asked[id]
-	_asked.erase(id)
-	move.cards[0].is_asking = false  # it is on the pile already
-
-
-func _undo_my_move(id: int) -> void:
+## The card is on the pile already. If the server said no, it goes back to the hand.
+func _answer_my_move(id: int, is_allowed: bool) -> void:
 	if not _asked.has(id):
 		return
 	var move := _asked[id]
 	_asked.erase(id)
 	move.cards[0].is_asking = false
-	move.undo()
+	if not is_allowed:
+		move.undo()
 
 
 func _show_start(message: Dictionary) -> void:
@@ -163,7 +161,7 @@ func _describe_turn() -> String:
 
 func _set_my_turn(value: bool) -> void:
 	is_my_turn = value
-	discard.rules.is_my_turn = value
+	discard_rules.is_my_turn = value
 
 
 func _set_delay(value: float) -> void:

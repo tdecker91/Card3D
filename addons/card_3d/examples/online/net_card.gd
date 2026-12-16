@@ -1,10 +1,9 @@
 extends CardNode3D
 ## A card that does not know what it is until the server says so.
 
-const SUITS: PackedStringArray = ["clubs", "diamonds", "hearts", "spades"]
-const RANKS: PackedStringArray = [
-	"A", "02", "03", "04", "05", "06", "07", "08", "09", "10", "J", "Q", "K"
-]
+const PlayingCard := preload("res://addons/card_3d/examples/playing_card.gd")
+const SUITS := PlayingCard.SUITS
+const RANKS := PlayingCard.RANKS
 const NAMES: PackedStringArray = [
 	"ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"
 ]
