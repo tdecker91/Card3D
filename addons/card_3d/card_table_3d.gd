@@ -350,7 +350,7 @@ func _drop() -> bool:
 		cancel_drag()
 		return false
 
-	var move := _describe_move(zone, index)
+	var move := _make_move(zone, index)
 	var is_allowed := _is_allowed(move)
 	var is_change := zone._order_with(_held, index) != zone._cards
 	var cards := _end_gesture()
@@ -397,8 +397,12 @@ func _end_gesture() -> Array[CardNode3D]:
 	return cards
 
 
-## Called by zones whenever their cards change.
-func _on_zone_changed() -> void:
+## Called by a zone whenever its cards change, from code or a handler, while the player may be
+## pressing or dragging. Cancels the drag if a held card has gone or moved. Otherwise the next
+## pointer move asks the rules again and redraws the gaps, even in the same place: the zone has
+## dropped its preview, and the answer may differ now (a pile got a new top card). Any zone counts,
+## because rules may look at any of them.
+func _recheck_drag() -> void:
 	if _state == State.IDLE:
 		return
 	if _pressed_card and (not is_instance_valid(_pressed_card) or _pressed_card._zone != _source):
@@ -446,7 +450,7 @@ func _set_target(zone: CardZone3D, index: int) -> void:
 			card._ease_into_hold()  # the new zone may have another height or angle
 	_target = zone
 	_target_index = index
-	_is_target_allowed = zone != null and _is_allowed(_describe_move(zone, index))
+	_is_target_allowed = zone != null and _is_allowed(_make_move(zone, index))
 	if _state != State.DRAGGING:
 		return  # the rules changed something that ended the drag
 	if is_same_place and _is_target_allowed == was_allowed:
@@ -479,7 +483,7 @@ func _is_allowed(move: CardMove) -> bool:
 	return move.to_zone._get_rules().can_accept(move)
 
 
-func _describe_move(zone: CardZone3D, index: int) -> CardMove:
+func _make_move(zone: CardZone3D, index: int) -> CardMove:
 	var move := CardMove.new()
 	move.cards = _held.duplicate()
 	move.from_zone = _source

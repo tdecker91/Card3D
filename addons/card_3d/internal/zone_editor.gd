@@ -5,6 +5,7 @@ extends RefCounted
 ## and drop area will be. A zone only shows these. It moves nothing, so that opening a scene never
 ## changes it.
 
+const DropArea := preload("res://addons/card_3d/internal/drop_area.gd")
 const ZonePreview := preload("res://addons/card_3d/internal/zone_preview.gd")
 
 ## The drawing, made on first use. An internal node, so it is not saved with the scene.
@@ -97,7 +98,7 @@ func draw_outlines() -> void:
 		outlines = ZonePreview.new()
 		zone.add_child(outlines, false, Node.INTERNAL_MODE_BACK)
 
-	var count := zone._get_placed_cards().size()
+	var count := zone._get_child_cards().size()
 	if count == 0:
 		count = zone.preview_count
 	var examples: Array[CardNode3D] = []
@@ -110,10 +111,7 @@ func draw_outlines() -> void:
 	if not examples.is_empty():
 		slots = zone._get_slots_for(examples)
 
-	var drop_area := Rect2(-zone.drop_size / 2.0, zone.drop_size)
-	if zone.drop_size == Vector2.ZERO:
-		drop_area = Rect2(-zone.card_size / 2.0, zone.card_size)
-		drop_area = CardZone3D._expand_rect(drop_area, examples, slots).grow(zone.drop_margin)
+	var drop_area := DropArea.measure(zone, examples, slots, zone.card_size)
 	outlines.draw(slots, zone.card_size, drop_area)
 	for example in examples:
 		example.free()

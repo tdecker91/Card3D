@@ -1,3 +1,4 @@
+#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_zone_3d.svg")
 class_name CardZone3D
@@ -19,6 +20,7 @@ signal cards_reordered(move: CardMove)
 ## The player clicked the zone or a card in it. Also emitted when the zone is empty.
 signal clicked(zone: CardZone3D)
 
+const DropArea := preload("res://addons/card_3d/internal/drop_area.gd")
 const ZoneEditor := preload("res://addons/card_3d/internal/zone_editor.gd")
 
 static var _default_layout: CardZoneLayout
@@ -27,13 +29,13 @@ static var _default_rules: CardZoneRules
 ## Where the cards sit. A [CardRowLayout] if empty.
 @export var layout: CardZoneLayout:
 	set(value):
-		if layout and layout.changed.is_connected(_refresh):
-			layout.changed.disconnect(_refresh)
+		if layout and layout.changed.is_connected(_lay_out):
+			layout.changed.disconnect(_lay_out)
 		layout = value
 		if layout:
-			layout.changed.connect(_refresh)
+			layout.changed.connect(_lay_out)
 		update_configuration_warnings()
-		_refresh()
+		_lay_out()
 
 ## Rules for adding/removing cards in this zone
 @export var rules: CardZoneRules
@@ -93,7 +95,7 @@ func _notification(what: int) -> void:
 			if above and not is_instance_valid(_table):  # or add_zone() has chosen another
 				above.add_zone(self)
 		NOTIFICATION_READY:
-			_adopt_cards()
+			_add_child_cards()
 		NOTIFICATION_EXIT_TREE:
 			if is_instance_valid(_table):
 				_table.remove_zone(self)
@@ -225,12 +227,12 @@ func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: boo
 		return false
 
 	# Plan
-	var moves := _describe_moves(cards, index, by_player)
+	var moves := _make_moves(cards, index, by_player)
 	var order := _order_with(cards, index)
 	if order == _cards:
 		return true
 
-	# Commit. From here on nothing can fail
+	# Commit
 	var sources := _take_from_other_zones(cards)
 	_cards = order
 	for i in cards.size():
@@ -294,8 +296,9 @@ func _sort_child(index: int, count: int) -> void:
 		move_child(card, after - 1 if at < after else after)
 
 
-## One move for each run of cards that come from the same place.
-func _describe_moves(cards: Array[CardNode3D], index: int, by_player: bool) -> Array[CardMove]:
+## Makes the CardMoves for these cards: one for each run of neighbouring cards that come from the
+## same zone, or that are new. Call it before the cards move, while their old indexes are known.
+func _make_moves(cards: Array[CardNode3D], index: int, by_player: bool) -> Array[CardMove]:
 	var moves: Array[CardMove] = []
 	for i in cards.size():
 		var card := cards[i]
@@ -330,14 +333,12 @@ func _find_table() -> CardTable3D:
 	return node
 
 
-## Takes in the cards that were placed here in the editor.
-func _adopt_cards() -> void:
-	var placed := _get_placed_cards().filter(func(card): return card._zone == null)
-	if not placed.is_empty():
-		add_cards(placed)
+## Adds the cards that are already its children, such as those placed in the editor.
+func _add_child_cards() -> void:
+	add_cards(_get_child_cards().filter(func(card): return card._zone == null))
 
 
-func _get_placed_cards() -> Array[CardNode3D]:
+func _get_child_cards() -> Array[CardNode3D]:
 	var result: Array[CardNode3D] = []
 	for child in get_children():
 		if child is CardNode3D:
@@ -361,20 +362,15 @@ func _get_rules() -> CardZoneRules:
 	return _default_rules
 
 
-func _on_card_resized(card: CardNode3D) -> void:
-	_refresh()
-	if not _table:
-		return
-	for zone in _table._zones:  # it may be shown elsewhere, by a drag
-		if zone != self and zone._is_previewing and zone._shown.has(card):
-			zone._refresh()
+func _on_card_resized(_card: CardNode3D) -> void:
+	_lay_out()
 
 
 func _on_cards_changed() -> void:
 	_is_previewing = false
-	_refresh()
+	_lay_out()
 	if _table:
-		_table._on_zone_changed()
+		_table._recheck_drag()
 
 
 ## A card was freed or given another parent without asking.
@@ -403,16 +399,18 @@ func _preview(order: Array[CardNode3D]) -> void:
 		return
 	_is_previewing = true
 	_shown = order
-	_refresh()
+	_lay_out()
 
 
 func _end_preview() -> void:
 	if _is_previewing:
 		_is_previewing = false
-		_refresh()
+		_lay_out()
 
 
-func _refresh() -> void:
+## Works out where each card rests, and sends the cards there. During a drag it shows _shown
+## instead, with its gaps. In the editor it only redraws the outlines.
+func _lay_out() -> void:
 	if Engine.is_editor_hint():
 		_get_editor().on_changed()
 		return
@@ -454,24 +452,14 @@ func _get_slots_for(order: Array[CardNode3D]) -> Array[Transform3D]:
 ## The area that accepts drops and clicks, on the zone's own XY plane. Includes the gap shown for a
 ## drag, so that it does not close when the pointer moves into it.
 func _get_drop_rect() -> Rect2:
-	if drop_size != Vector2.ZERO:
-		return Rect2(-drop_size / 2.0, drop_size)
-
 	var empty_size := _last_card_size if _last_card_size != Vector2.ZERO else card_size
-	var rect := Rect2(-empty_size / 2.0, empty_size)
-	rect = _expand_rect(rect, _cards, _slots)
-	if _is_previewing:
-		rect = _expand_rect(rect, _shown, _shown_slots)
-	return rect.grow(drop_margin)
-
-
-static func _expand_rect(rect: Rect2, order: Array[CardNode3D], slots: Array[Transform3D]) -> Rect2:
-	for i in order.size():
-		var half := order[i].size / 2.0
-		for corner: Vector2 in [-half, half, Vector2(half.x, -half.y), Vector2(-half.x, half.y)]:
-			var point: Vector3 = slots[i] * Vector3(corner.x, corner.y, 0.0)
-			rect = rect.expand(Vector2(point.x, point.y))
-	return rect
+	if not _is_previewing:
+		return DropArea.measure(self, _cards, _slots, empty_size)
+	var cards := _cards.duplicate()
+	cards.append_array(_shown)
+	var slots := _slots.duplicate()
+	slots.append_array(_shown_slots)
+	return DropArea.measure(self, cards, slots, empty_size)
 
 
 func _on_setting_changed() -> void:
