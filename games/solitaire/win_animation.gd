@@ -42,9 +42,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Kings first, one from each foundation in turn.
 func play(foundations: Array[CardZone3D]) -> void:
 	stop()
-	for i in foundations[0].cards.size():
+	for i in foundations[0].get_card_count():
 		for zone_index in range(foundations.size() - 1, -1, -1):
-			_waiting.append(foundations[zone_index].cards[i])
+			_waiting.append(foundations[zone_index].get_card(i))
 	_time_to_launch = 0.0
 	_time_left = 0.0
 	_pictures = 0

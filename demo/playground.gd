@@ -96,7 +96,7 @@ func deal() -> void:
 		for player in hands.size():
 			if work != _work or player >= hands.size():
 				return
-			if deck.cards.is_empty():
+			if deck.get_card_count() == 0:
 				_say("The deck is empty")
 				return
 			_give_top_card(hands[player])
@@ -106,7 +106,7 @@ func deal() -> void:
 
 
 func draw_card() -> void:
-	if deck.cards.is_empty():
+	if deck.get_card_count() == 0:
 		gather()
 	else:
 		_give_top_card(hands[seat])
@@ -114,7 +114,7 @@ func draw_card() -> void:
 
 func sort_hands() -> void:
 	for hand in hands:
-		var cards := hand.cards
+		var cards := hand.get_cards()
 		cards.sort_custom(
 			func(a: PlayingCard, b: PlayingCard): return a.suit * 13 + a.rank < b.suit * 13 + b.rank
 		)
@@ -126,7 +126,7 @@ func gather() -> void:
 	_start_work()
 	for zone: CardZone3D in hands + [row, discard]:
 		_return_to_deck(zone)
-	var shuffled := deck.cards
+	var shuffled := deck.get_cards()
 	shuffled.shuffle()
 	deck.set_order(shuffled)
 
@@ -144,19 +144,19 @@ func stir() -> void:
 		if discard.visible:
 			places.append(discard)
 		places.append_array(hands)
-		var filled := places.filter(func(zone): return not zone.cards.is_empty())
+		var filled := places.filter(func(zone): return zone.get_card_count() > 0)
 		if filled.is_empty():
 			_say("Deal some cards first")
 			return
 		var from: CardZone3D = filled.pick_random()
 		places.erase(from)
-		if row.rules.capacity > 0 and row.cards.size() >= row.rules.capacity:
+		if row.rules.capacity > 0 and row.get_card_count() >= row.rules.capacity:
 			places.erase(row)
 		if places.is_empty():
 			return
 		var to: CardZone3D = places.pick_random()
-		var card: CardNode3D = from.cards.pick_random()
-		to.add_card(card, randi() % (to.cards.size() + 1))
+		var card: CardNode3D = from.get_cards().pick_random()
+		to.add_card(card, randi() % (to.get_card_count() + 1))
 
 
 func _start_work() -> int:
@@ -165,13 +165,13 @@ func _start_work() -> int:
 
 
 func _give_top_card(hand: CardZone3D) -> void:
-	var card: CardNode3D = deck.cards.back()
+	var card: CardNode3D = deck.get_card(-1)
 	card.face_up = true
 	hand.add_card(card)
 
 
 func _return_to_deck(zone: CardZone3D) -> void:
-	var cards := zone.cards
+	var cards := zone.get_cards()
 	for card in cards:
 		card.face_up = false
 	deck.add_cards(cards, -1, 0.02)
@@ -197,7 +197,7 @@ func _make_card(suit: int, rank: int) -> CardNode3D:
 ## A click plays a card from a hand, or takes it back from the table.
 func _on_card_clicked(card: CardNode3D) -> void:
 	if hands.has(card.zone):
-		if row.rules.capacity > 0 and row.cards.size() >= row.rules.capacity:
+		if row.rules.capacity > 0 and row.get_card_count() >= row.rules.capacity:
 			_say("The row is full")
 		else:
 			row.add_card(card)

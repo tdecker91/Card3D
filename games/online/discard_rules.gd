@@ -13,5 +13,5 @@ func can_drag(_card: CardNode3D, _zone: CardZone3D) -> bool:
 
 func can_accept(move: CardMove) -> bool:
 	var card: NetCard = move.cards[0]
-	var top: NetCard = move.to_zone.cards.back()
+	var top: NetCard = move.to_zone.get_card(-1)
 	return is_my_turn and PretendServer.fits(card.id, top.id)

@@ -5,7 +5,7 @@ extends Node
 ## Every drag is made by mouse events pushed into the table's viewport, so the reel shows the real
 ## drag code, not an imitation. Play the scene to watch it, or record it with Movie Maker:
 ## [codeblock]
-## godot --path . --write-movie reel.avi --fixed-fps 60 --resolution 1920x1080 res://demo/reel/reel.tscn
+## godot --write-movie reel.avi --fixed-fps 60 --resolution 1920x1080 res://demo/reel/reel.tscn
 ## [/codeblock]
 ## When recording, the scene quits at the end. Otherwise it starts again.
 
@@ -245,22 +245,22 @@ func _act_solitaire() -> void:
 	await _wait(0.4)
 
 	for i in _columns.size():
-		_columns[i].add_cards(_stock.cards.slice(-i - 1), -1, 0.05)
-		_columns[i].cards.back().face_up = true
+		_columns[i].add_cards(_stock.get_cards().slice(-i - 1), -1, 0.05)
+		_columns[i].get_card(-1).face_up = true
 		await _wait(0.18)
 	await _wait(0.6)
 	for i in 3:
-		var card: CardNode3D = _stock.cards.back()
+		var card: CardNode3D = _stock.get_card(-1)
 		card.face_up = true
 		_waste.add_card(card)
 		await _wait(0.3)
 	# Two legal moves, as the stock was stacked for: the seven of hearts onto the eight of spades,
 	# then the six of clubs onto it, which turns over the card under the six
 	_fade(_cursor, 1.0, 0.3)
-	await _drag(_waste.cards.back(), _below.bind(_columns[3]))
-	await _drag(_columns[5].cards.back(), _below.bind(_columns[3]))
+	await _drag(_waste.get_card(-1), _below.bind(_columns[3]))
+	await _drag(_columns[5].get_card(-1), _below.bind(_columns[3]))
 	await _wait(0.2)
-	_columns[5].cards.back().face_up = true
+	_columns[5].get_card(-1).face_up = true
 	await _glide(Vector2(_size().x * 0.85, _size().y + 40.0), 0.5)
 	_put_pointer_away()
 
@@ -324,7 +324,7 @@ func _lean_hands(lean: float, height: float, camera_pitch: float, time: float) -
 
 
 func _deal_to(zone: CardZone3D, count: int, stagger: float) -> void:
-	var top: Array[CardNode3D] = _deck.cards.slice(-count)
+	var top: Array[CardNode3D] = _deck.get_cards().slice(-count)
 	top.reverse()
 	for card in top:
 		card.face_up = zone != _deck
@@ -335,7 +335,7 @@ func _deal_to(zone: CardZone3D, count: int, stagger: float) -> void:
 func _deal_round(count: int, gap: float) -> void:
 	for round in count:
 		for hand in hands:
-			var card: CardNode3D = _deck.cards.back()
+			var card: CardNode3D = _deck.get_card(-1)
 			card.face_up = true
 			hand.add_card(card)
 			await _wait(gap)
@@ -344,7 +344,7 @@ func _deal_round(count: int, gap: float) -> void:
 func _gather(stagger: float) -> void:
 	var gathered: Array[CardNode3D] = []
 	for zone: CardZone3D in hands + [_row]:
-		gathered.append_array(zone.cards)
+		gathered.append_array(zone.get_cards())
 	gathered.shuffle()
 	for card in gathered:
 		card.face_up = false
@@ -353,7 +353,7 @@ func _gather(stagger: float) -> void:
 
 func _sort_hands() -> void:
 	for hand in hands:
-		var sorted := hand.cards
+		var sorted := hand.get_cards()
 		sorted.sort_custom(
 			func(a: PlayingCard, b: PlayingCard): return a.suit * 13 + a.rank < b.suit * 13 + b.rank
 		)
@@ -365,8 +365,13 @@ func _sort_hands() -> void:
 ## spades 3.
 func _stack_solitaire() -> Array[CardNode3D]:
 	var showing: Array[Vector2i] = [
-		Vector2i(1, 13), Vector2i(0, 2), Vector2i(1, 9), Vector2i(3, 8),
-		Vector2i(2, 1), Vector2i(0, 6), Vector2i(2, 12),
+		Vector2i(1, 13),
+		Vector2i(0, 2),
+		Vector2i(1, 9),
+		Vector2i(3, 8),
+		Vector2i(2, 1),
+		Vector2i(0, 6),
+		Vector2i(2, 12),
 	]
 	var drawn: Array[Vector2i] = [Vector2i(3, 4), Vector2i(0, 11), Vector2i(2, 7)]
 	var chosen: Array[CardNode3D] = []
@@ -397,12 +402,12 @@ func _playing_card(suit: int, rank: int) -> PlayingCard:
 
 ## Just below the last card of a column, where the next card goes.
 func _below(column: CardZone3D) -> Vector2:
-	var last := column.cards.back() as CardNode3D
+	var last := column.get_card(-1) as CardNode3D
 	return _screen(last.global_position + Vector3(0.0, 0.0, 1.0))
 
 
 func _deal_creatures(count: int) -> void:
-	var top: Array[CardNode3D] = _battle_deck.cards.slice(-count)
+	var top: Array[CardNode3D] = _battle_deck.get_cards().slice(-count)
 	top.reverse()
 	for card in top:
 		card.face_up = true
@@ -414,7 +419,7 @@ func _on_cards_moved(move: CardMove) -> void:
 	if not _enemy_zones.has(move.to_zone):
 		return
 	var card: CreatureCard = move.cards[0]
-	var target: CreatureCard = move.to_zone.cards[0]
+	var target: CreatureCard = move.to_zone.get_card(0)
 	_lane.add_cards([card], move.from_indices[0])
 	card.snap_to_target()
 	card.lunge(target.global_position, 0.4)
@@ -461,10 +466,12 @@ func _burst(at: Vector3) -> void:
 ## Random cards from hand to hand.
 func _stir(count: int, gap: float) -> void:
 	for i in count:
-		var from: CardZone3D = hands.filter(func(hand): return hand.cards.size() > 3).pick_random()
+		var from: CardZone3D = (
+			hands.filter(func(hand): return hand.get_card_count() > 3).pick_random()
+		)
 		var to: CardZone3D = hands.pick_random()
 		if to != from:
-			to.add_card(from.cards.pick_random(), randi() % (to.cards.size() + 1))
+			to.add_card(from.get_cards().pick_random(), randi() % (to.get_card_count() + 1))
 		await _wait(gap)
 
 
@@ -488,10 +495,12 @@ func _drag(card: CardNode3D, to: Variant, time := 0.8, hold := 0.15) -> void:
 ## The card at [param index] in a zone, or its last if the zone has fewer, with a warning: a
 ## drag earlier in the reel went somewhere the script did not expect.
 func _pick(zone: CardZone3D, index: int) -> CardNode3D:
-	if index >= zone.cards.size():
-		push_warning("Reel: %s has %d cards, not %d" % [zone.name, zone.cards.size(), index + 1])
-		return zone.cards.back()
-	return zone.cards[index]
+	if index >= zone.get_card_count():
+		push_warning(
+			"Reel: %s has %d cards, not %d" % [zone.name, zone.get_card_count(), index + 1]
+		)
+		return zone.get_card(-1)
+	return zone.get_card(index)
 
 
 func _click(at: Vector2) -> void:
@@ -543,7 +552,7 @@ func _screen(point: Vector3) -> Vector2:
 
 ## Between the card before [param index] and the one at it, as the zone shows them now.
 func _between(zone: CardZone3D, index: int) -> Vector2:
-	var list := zone.cards
+	var list := zone.get_cards()
 	if list.is_empty():
 		return _screen(zone.global_position)
 	if index <= 0:
@@ -554,7 +563,7 @@ func _between(zone: CardZone3D, index: int) -> Vector2:
 
 
 func _after(zone: CardZone3D) -> Vector2:
-	var last := zone.cards.back() as CardNode3D
+	var last := zone.get_card(-1) as CardNode3D
 	var right := last.global_basis.x.normalized() * 1.2
 	return _screen(last.global_position + right)
 
@@ -720,7 +729,9 @@ func _build_battle() -> void:
 		_enemy_zones.append(zone)
 	var row := CardRowLayout.new()
 	row.max_width = 16.5
-	_lane = _make_board_zone(_battle, "Lane", row, Vector2(0.0, 0.7), Vector2(18.0, 4.3), WOOD_SHADE)
+	_lane = _make_board_zone(
+		_battle, "Lane", row, Vector2(0.0, 0.7), Vector2(18.0, 4.3), WOOD_SHADE
+	)
 	_lane.drop_size = Vector2(18.0, 4.3)
 	var fan := CardFanLayout.new()
 	fan.radius = 18.0

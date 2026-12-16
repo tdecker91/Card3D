@@ -1,12 +1,6 @@
 extends Control
 ## A drawn mouse pointer for the reel, as the real one is not recorded.
 
-## Shrinks a little while the button is down.
-var pressed := false:
-	set(value):
-		pressed = value
-		queue_redraw()
-
 const SHAPE: PackedVector2Array = [
 	Vector2(0, 0),
 	Vector2(0, 34),
@@ -16,6 +10,12 @@ const SHAPE: PackedVector2Array = [
 	Vector2(14, 24),
 	Vector2(25, 24),
 ]
+
+## Shrinks a little while the button is down.
+var pressed := false:
+	set(value):
+		pressed = value
+		queue_redraw()
 
 
 func _init() -> void:

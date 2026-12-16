@@ -9,9 +9,6 @@ extends Node3D
 ## [br][br]
 ## A zone works on its own from code. Put it anywhere under a [CardTable3D] to let the player hover,
 ## click and drag the cards.
-## [br][br]
-## Signals are emitted once a move is completely finished, so it is safe to free or move the cards
-## in a handler.
 
 ## Cards arrived from elsewhere.
 signal cards_added(move: CardMove)
@@ -37,11 +34,13 @@ static var _default_rules: CardZoneRules
 			layout.changed.connect(_refresh)
 		update_configuration_warnings()
 		_refresh()
-## What the player may do here. Everything is allowed if empty.
+
+## Rules for adding/removing cards in this zone
 @export var rules: CardZoneRules
 
-## Size of the cards you are going to use. Only matters while there are none: for the drop area of
-## an empty zone, and the outlines in the editor.
+## Size of the cards you are going to use. Used to calculate
+##   the drop area of an empty zone
+##   the outlines in the editor.
 @export var card_size := Vector2(2.5, 3.5):
 	set(value):
 		card_size = value
@@ -66,21 +65,14 @@ static var _default_rules: CardZoneRules
 @export_range(0.0, 0.5, 0.01) var bounce := 0.08
 
 @export_group("Editor")
-## How many card outlines to show in the editor, when no cards are placed in the zone. Has no effect
-## on the game.
+## How many card outlines to show in the editor
 @export_range(0, 20, 1, "or_greater") var preview_count := 5:
 	set(value):
 		preview_count = maxi(value, 0)
 		_on_setting_changed()
 
-## The cards, first to last. This is a copy: change the zone with its methods.
-var cards: Array[CardNode3D]:
-	get:
-		return _cards.duplicate()
-
 var _cards: Array[CardNode3D] = []
-var _view: Array[CardNode3D] = []  # _cards, as if the moves that wait for an answer were made
-var _slots: Array[Transform3D] = []  # where the cards in _view rest
+var _slots: Array[Transform3D] = []  # where each card in _cards rests
 var _shown: Array[CardNode3D] = []  # order displayed during a drag, with gaps for held cards
 var _shown_slots: Array[Transform3D] = []
 var _is_previewing := false
@@ -175,6 +167,34 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return warnings
 
 
+## The card at [param index], counted from the first. A negative index counts back from the last, so
+## -1 is the last card. Reports an error and returns null if there is no card there.
+func get_card(index: int) -> CardNode3D:
+	var count := _cards.size()
+	if index < -count or index >= count:
+		push_error(
+			"CardZone3D: index %d is out of range in %s, which has %d cards." % [index, name, count]
+		)
+		return null
+	return _cards[index]
+
+
+## How many cards are in the zone.
+func get_card_count() -> int:
+	return _cards.size()
+
+
+## Where [param card] is in this zone, counted from the first. -1 if it is not here.
+func get_card_index(card: CardNode3D) -> int:
+	return _cards.find(card)
+
+
+## A copy of the list of cards, first to last. Changing it does not change the zone: use
+## [method add_cards], [method remove_cards] or [method set_order] for that.
+func get_cards() -> Array[CardNode3D]:
+	return _cards.duplicate()
+
+
 ## Adds one card. See [method add_cards].
 func add_card(card: CardNode3D, index: int = -1) -> bool:
 	return add_cards([card], index)
@@ -221,14 +241,15 @@ func remove_cards(old_cards: Array[CardNode3D]) -> bool:
 
 ## Removes and frees all the cards.
 func clear() -> void:
-	var old_cards := cards
+	var old_cards := get_cards()
 	remove_cards(old_cards)
 	for card in old_cards:
 		if is_instance_valid(card):
 			card.queue_free()
 
 
-## Puts the cards in a new order. Pass all of them, for example a sorted or shuffled [member cards].
+## Puts the cards in a new order. Pass all of them, for example a sorted or shuffled
+## [method get_cards].
 func set_order(ordered_cards: Array[CardNode3D]) -> bool:
 	if (
 		ordered_cards.size() != _cards.size()
@@ -265,7 +286,6 @@ func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player:
 	for i in new_cards.size():
 		order.insert(index + i, new_cards[i])
 	if order == _cards:
-		_refresh()  # it may have shown a move that was waiting
 		return true
 
 	# From here on nothing can fail
@@ -373,24 +393,17 @@ func _get_rules() -> CardZoneRules:
 	return _default_rules
 
 
-## The cards that are here, and those that wait to come.
-func _count_with_expected() -> int:
-	return _cards.size() + _view.filter(func(card): return card._zone != self).size()
-
-
 func _on_card_resized(card: CardNode3D) -> void:
 	_refresh()
 	if not _table:
 		return
-	for zone in _table._zones:  # it may be shown elsewhere, by a drag or while it waits
-		if zone != self and (zone._view.has(card) or zone._is_previewing and zone._shown.has(card)):
+	for zone in _table._zones:  # it may be shown elsewhere, by a drag
+		if zone != self and zone._is_previewing and zone._shown.has(card):
 			zone._refresh()
 
 
 func _on_cards_changed() -> void:
 	_is_previewing = false
-	if _table:
-		_table._forget_broken_moves()
 	_refresh()
 	if _table:
 		_table._on_zone_changed()
@@ -438,10 +451,9 @@ func _refresh() -> void:
 
 	if not _cards.is_empty():
 		_last_card_size = _cards[0].size
-	_view = _table._get_view(self) if _table else cards
-	_slots = _get_slots_for(_view)
+	_slots = _get_slots_for(_cards)
 
-	var order := _view
+	var order := _cards
 	var slots := _slots
 	if _is_previewing:
 		_shown_slots = _get_slots_for(_shown)
@@ -449,11 +461,13 @@ func _refresh() -> void:
 		slots = _shown_slots
 	for i in order.size():
 		var card := order[i]
-		if card._zone == self:
+		if card._zone == self:  # held cards from other zones only leave a gap
 			card._set_target(slots[i])
-		elif not card._is_held:  # it waits here, and is still in the zone it came from
-			var to_own_zone := card._zone.global_transform.affine_inverse()
-			card._set_target(to_own_zone * global_transform * slots[i])
+
+
+## Where a card rests in this zone.
+func _get_slot(card: CardNode3D) -> Transform3D:
+	return _slots[_cards.find(card)]
 
 
 func _get_slots_for(order: Array[CardNode3D]) -> Array[Transform3D]:
@@ -477,7 +491,7 @@ func _get_drop_rect() -> Rect2:
 
 	var empty_size := _last_card_size if _last_card_size != Vector2.ZERO else card_size
 	var rect := Rect2(-empty_size / 2.0, empty_size)
-	rect = _expand_rect(rect, _view, _slots)
+	rect = _expand_rect(rect, _cards, _slots)
 	if _is_previewing:
 		rect = _expand_rect(rect, _shown, _shown_slots)
 	return rect.grow(drop_margin)

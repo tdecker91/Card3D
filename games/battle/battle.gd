@@ -89,7 +89,7 @@ func start() -> void:
 func get_enemies() -> Array[CreatureCard]:
 	var enemies: Array[CreatureCard] = []
 	for zone: CardZone3D in spots + [ghost_zone]:
-		for card in zone.cards:
+		for card in zone.get_cards():
 			enemies.append(card)
 	return enemies
 
@@ -125,7 +125,7 @@ func _begin_turn() -> void:
 	energy = mini(turn + 1, MAX_ENERGY)
 	ghost.attack = Cards.ALL.ghost.attack + turn / 2
 	_choose_plan()
-	for card: CreatureCard in lane.cards:
+	for card: CreatureCard in lane.get_cards():
 		card.is_ready = true
 	_draw_cards(1)
 	_update()
@@ -135,7 +135,7 @@ func _begin_turn() -> void:
 func _choose_plan() -> void:
 	var options: Array[Plan] = [Plan.STRIKE, Plan.WAIL, Plan.SUMMON]
 	options.erase(plan)
-	if spots.all(func(zone): return not zone.cards.is_empty()):
+	if spots.all(func(zone): return zone.get_card_count() > 0):
 		options.erase(Plan.SUMMON)
 	plan = options.pick_random()
 
@@ -147,18 +147,18 @@ func _carry_out_plan() -> void:
 		Plan.WAIL:
 			ghost.shake()
 			_damage_player(1)
-			for card: CreatureCard in lane.cards:
+			for card: CreatureCard in lane.get_cards():
 				_damage(card, 1)
 		Plan.SUMMON:
 			for zone in spots:
-				if zone.cards.is_empty():
+				if zone.get_card_count() == 0:
 					_add_enemy("wisp", zone)
 					break
 
 
 ## A guard takes the blow. Without one, the player does.
 func _enemy_hits(enemy: CreatureCard) -> void:
-	for card: CreatureCard in lane.cards:
+	for card: CreatureCard in lane.get_cards():
 		if card.kind == "turtle":
 			enemy.lunge(card.global_position, pause)
 			_damage(card, enemy.attack)
@@ -175,7 +175,7 @@ func _on_cards_moved(move: CardMove) -> void:
 		card.is_ready = false
 		_on_played(card)
 	elif move.to_zone != hand and move.to_zone != lane:
-		var target: CreatureCard = move.to_zone.cards[0]
+		var target: CreatureCard = move.to_zone.get_card(0)
 		if card.is_spell():
 			energy -= card.cost
 			_burst(card.global_position, Color(1.0, 0.55, 0.1))
@@ -248,7 +248,7 @@ func _add_enemy(kind: String, zone: CardZone3D) -> CreatureCard:
 
 
 func _draw_cards(count: int) -> void:
-	var cards := deck.cards.slice(-count)
+	var cards := deck.get_cards().slice(-count)
 	cards.reverse()
 	for card in cards:
 		card.face_up = true
@@ -299,11 +299,11 @@ func _on_drag_target_changed(zone: CardZone3D, is_allowed: bool) -> void:
 			_stop_aiming()
 		elif not _aiming:
 			_start_aiming(card)
-	var is_enemy := zone != null and zone.rules is EnemyRules and not zone.cards.is_empty()
+	var is_enemy := zone != null and zone.rules is EnemyRules and zone.get_card_count() > 0
 	_arrow.is_blocked = is_enemy and not is_allowed
 	_arrow.color = GREY if _arrow.is_blocked else ORANGE
 	if _arrow.is_blocked:
-		var enemy: CreatureCard = zone.cards[0]
+		var enemy: CreatureCard = zone.get_card(0)
 		enemy.shake()
 		enemy.float_text("Immune", CreatureCard.BLUE)
 
@@ -338,11 +338,11 @@ func _update() -> void:
 	for enemy in get_enemies():
 		enemy.edge = CreatureCard.Edge.NONE
 	var can_act := not is_over and not is_enemy_turn
-	var has_room := lane.cards.size() < lane.rules.capacity
-	for card: CreatureCard in hand.cards:
+	var has_room := lane.get_card_count() < lane.rules.capacity
+	for card: CreatureCard in hand.get_cards():
 		card.is_ready = can_act and card.cost <= energy and (card.is_spell() or has_room)
 	if not can_act:
-		for card: CreatureCard in lane.cards:
+		for card: CreatureCard in lane.get_cards():
 			card.is_ready = false
 
 	health_label.text = "Health %d" % maxi(player_health, 0)

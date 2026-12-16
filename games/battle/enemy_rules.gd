@@ -10,7 +10,7 @@ func can_drag(_card: CardNode3D, _zone: CardZone3D) -> bool:
 
 func can_accept(move: CardMove) -> bool:
 	var card: CreatureCard = move.cards[0]
-	return not move.to_zone.cards.is_empty() and can_hit(card, move.to_zone.cards[0])
+	return move.to_zone.get_card_count() > 0 and can_hit(card, move.to_zone.get_card(0))
 
 
 static func can_hit(card: CreatureCard, enemy: CreatureCard) -> bool:

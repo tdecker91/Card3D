@@ -65,20 +65,20 @@ func deal() -> void:
 	stock.add_cards(cards)
 
 	for i in columns.size():
-		columns[i].add_cards(stock.cards.slice(-i - 1), -1, 0.06)
-		columns[i].cards.back().face_up = true
+		columns[i].add_cards(stock.get_cards().slice(-i - 1), -1, 0.06)
+		columns[i].get_card(-1).face_up = true
 	_update_status()
 
 
 ## Turns over the next card, or the whole pile when there is none left.
 func draw_card() -> void:
-	if not stock.cards.is_empty():
-		var card: CardNode3D = stock.cards.back()
-		_remember([card], stock, stock.cards.size() - 1, false)
+	if stock.get_card_count() > 0:
+		var card: CardNode3D = stock.get_card(-1)
+		_remember([card], stock, stock.get_card_count() - 1, false)
 		card.face_up = true
 		waste.add_card(card)
-	elif not waste.cards.is_empty():
-		var cards := waste.cards
+	elif waste.get_card_count() > 0:
+		var cards := waste.get_cards()
 		_remember(cards, waste, 0, true)
 		for card in cards:
 			card.face_up = false
@@ -108,7 +108,7 @@ func win() -> void:
 	table.cancel_drag()
 	var by_suit: Array[Array] = [[], [], [], []]
 	for zone: CardZone3D in [stock, waste] + foundations + columns:
-		for card: PlayingCard in zone.cards:
+		for card: PlayingCard in zone.get_cards():
 			by_suit[card.suit].append(card)
 	for suit in 4:
 		var cards: Array[CardNode3D] = []
@@ -123,7 +123,7 @@ func win() -> void:
 
 
 func is_won() -> bool:
-	return foundations.all(func(zone): return zone.cards.size() == 13)
+	return foundations.all(func(zone): return zone.get_card_count() == 13)
 
 
 func _on_cards_moved(move: CardMove) -> void:
@@ -136,12 +136,12 @@ func _on_cards_moved(move: CardMove) -> void:
 ## A click sends a card up if it fits anywhere.
 func _send_to_foundation(card: PlayingCard) -> void:
 	var from := card.zone
-	if from == stock or foundations.has(from) or card != from.cards.back():
+	if from == stock or foundations.has(from) or card != from.get_card(-1):
 		return
 	for foundation in foundations:
 		var rules: FoundationRules = foundation.rules
 		if rules.fits(card, foundation):
-			_remember([card], from, from.cards.size() - 1, true)
+			_remember([card], from, from.get_card_count() - 1, true)
 			foundation.add_card(card)
 			_reveal(from)
 			_update_status()
@@ -151,9 +151,9 @@ func _send_to_foundation(card: PlayingCard) -> void:
 
 ## Turns over the card that was underneath.
 func _reveal(zone: CardZone3D) -> void:
-	if columns.has(zone) and not zone.cards.is_empty() and not zone.cards.back().face_up:
-		zone.cards.back().face_up = true
-		_history.back().revealed = zone.cards.back()
+	if columns.has(zone) and zone.get_card_count() > 0 and not zone.get_card(-1).face_up:
+		zone.get_card(-1).face_up = true
+		_history.back().revealed = zone.get_card(-1)
 
 
 func _remember(cards: Array[CardNode3D], from: CardZone3D, index: int, was_face_up: bool) -> void:

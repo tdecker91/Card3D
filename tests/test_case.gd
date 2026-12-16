@@ -66,7 +66,7 @@ func new_card(card_name: String) -> CardNode3D:
 
 
 func names(zone: CardZone3D) -> String:
-	return names_of(zone.cards)
+	return names_of(zone.get_cards())
 
 
 func names_of(cards: Array) -> String:
@@ -102,7 +102,7 @@ func on_screen(world_position: Vector3) -> Vector2:
 
 ## Where a card rests on the screen, whatever it is doing now.
 func over(card: CardNode3D, offset: Vector3 = GRIP) -> Vector2:
-	var slot := card.zone._slots[card.zone.cards.find(card)]
+	var slot := card.zone._slots[card.zone.get_card_index(card)]
 	return on_screen(card.zone.global_transform * slot * offset)
 
 

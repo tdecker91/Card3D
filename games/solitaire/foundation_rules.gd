@@ -13,7 +13,7 @@ func can_accept(move: CardMove) -> bool:
 
 
 func fits(card: PlayingCard, foundation: CardZone3D) -> bool:
-	if foundation.cards.is_empty():
+	if foundation.get_card_count() == 0:
 		return card.rank == 1
-	var below: PlayingCard = foundation.cards.back()
+	var below: PlayingCard = foundation.get_card(-1)
 	return card.suit == below.suit and card.rank == below.rank + 1

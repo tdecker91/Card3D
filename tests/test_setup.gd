@@ -12,7 +12,7 @@ func test_cards_placed_in_the_scene_join_their_zone() -> void:
 	table.add_child(zone)
 
 	check(names(zone), "XY", "cards in the zone")
-	check_near(zone.cards[0].position, zone._slots[0].origin, 0.001, "starts in its place")
+	check_near(zone.get_card(0).position, zone._slots[0].origin, 0.001, "starts in its place")
 	check(zone.get_child_count(), 3, "nothing was removed")
 
 

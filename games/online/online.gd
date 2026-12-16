@@ -3,7 +3,8 @@ extends Node3D
 ## Whoever has no cards left wins. It is Crazy Eights without the special eights.
 ##
 ## The scene never changes the game by itself: it asks the server, and shows what the server says.
-## A card you play is postponed: it waits on the pile until the server agrees, and goes back if not.
+## A card you play lands on the pile at once, greyed out until the server agrees, and goes back if
+## the server says no.
 
 const NetCard := preload("res://games/online/net_card.gd")
 const PretendServer := preload("res://games/online/pretend_server.gd")
@@ -26,7 +27,7 @@ var _is_drawing := false
 
 func _ready() -> void:
 	server.received.connect(_on_received)
-	table.move_requested.connect(_on_move_requested)
+	table.cards_moved.connect(_on_cards_moved)
 	deck.clicked.connect(func(_zone): draw_card())
 	%NewGame.pressed.connect(start)
 	%ShowRules.toggled.connect(func(value): %RulesText.visible = value)
@@ -56,9 +57,8 @@ func draw_card() -> void:
 
 
 ## A card was dropped. How you sort your own hand is nobody else's business.
-func _on_move_requested(move: CardMove) -> void:
+func _on_cards_moved(move: CardMove) -> void:
 	if move.to_zone == discard:
-		table.postpone_move(move)  # or it is made as soon as this returns
 		_ask_to_play(move)
 
 
@@ -101,8 +101,7 @@ func _on_received(message: Dictionary) -> void:
 func _finish_my_move(id: int) -> void:
 	var move := _asked[id]
 	_asked.erase(id)
-	move.cards[0].is_asking = false
-	table.confirm_move(move, -1)
+	move.cards[0].is_asking = false  # it is on the pile already
 
 
 func _undo_my_move(id: int) -> void:
@@ -111,7 +110,7 @@ func _undo_my_move(id: int) -> void:
 	var move := _asked[id]
 	_asked.erase(id)
 	move.cards[0].is_asking = false
-	table.reject_move(move)
+	move.undo()
 
 
 func _show_start(message: Dictionary) -> void:
@@ -128,17 +127,17 @@ func _show_start(message: Dictionary) -> void:
 		cards.append(NetCard.new())
 	deck.add_cards(cards)
 	discard.add_card(NetCard.new(message.discard))
-	var mine := deck.cards.slice(-message.hand.size())
+	var mine := deck.get_cards().slice(-message.hand.size())
 	for i in mine.size():
 		mine[i].reveal(message.hand[i])
 	hand.add_cards(mine, -1, 0.1)
-	other_hand.add_cards(deck.cards.slice(-message.other_count), -1, 0.1)
+	other_hand.add_cards(deck.get_cards().slice(-message.other_count), -1, 0.1)
 	_set_my_turn(true)
 	status.text = _describe_turn()
 
 
 func _show_draw(player: int, card_id: int) -> void:
-	var card: NetCard = deck.cards.back()
+	var card: NetCard = deck.get_card(-1)
 	if player == 0:
 		_is_drawing = false
 		card.reveal(card_id)
@@ -146,7 +145,7 @@ func _show_draw(player: int, card_id: int) -> void:
 
 
 func _show_other_play(card_id: int, index: int) -> void:
-	var card: NetCard = other_hand.cards[index]
+	var card: NetCard = other_hand.get_card(index)
 	card.reveal(card_id)
 	discard.add_card(card)
 
@@ -155,9 +154,9 @@ func _show_other_play(card_id: int, index: int) -> void:
 func _describe_turn() -> String:
 	if not is_my_turn:
 		return "The other player is thinking..."
-	var top: NetCard = discard.cards.back()
+	var top: NetCard = discard.get_card(-1)
 	var suit := NetCard.SUITS[top.id / 13]
-	if hand.cards.any(func(card): return PretendServer.fits(card.id, top.id)):
+	if hand.get_cards().any(func(card): return PretendServer.fits(card.id, top.id)):
 		return "Your turn: play %s or any %s, or draw" % [suit, NetCard.NAMES[top.id % 13]]
 	return "Your turn: nothing fits, so click the deck"
 

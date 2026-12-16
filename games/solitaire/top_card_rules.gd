@@ -3,4 +3,4 @@ extends CardZoneRules
 
 
 func can_drag(card: CardNode3D, zone: CardZone3D) -> bool:
-	return card == zone.cards.back()
+	return card == zone.get_card(-1)
