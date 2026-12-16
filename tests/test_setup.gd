@@ -85,15 +85,15 @@ func test_preview_outlines_match_the_layout() -> void:
 	zone.layout = CardRowLayout.new()
 	zone.preview_count = 3
 	table.add_child(zone)
-	zone._update_editor_preview()
+	zone._get_editor().draw_outlines()
 
 	# Three cards 2.5 wide with gaps of 0.5, and a drop margin of 0.5 all round
-	var bounds := zone._editor_preview.get_aabb()
+	var bounds := zone._get_editor().outlines.get_aabb()
 	check_near(bounds.size, Vector3(9.5, 4.5, 0.02), 0.001, "size of the drawing")
 	check(zone.get_child_count(), 0, "not among the zone's own children")
 	zone.preview_count = 0
-	zone._update_editor_preview()
-	check_near(zone._editor_preview.get_aabb().size, Vector3(3.5, 4.5, 0), 0.001, "no cards")
+	zone._get_editor().draw_outlines()
+	check_near(zone._get_editor().outlines.get_aabb().size, Vector3(3.5, 4.5, 0), 0.001, "no cards")
 
 
 ## Everything a game can use needs a comment, because Godot shows it as help.

@@ -19,7 +19,7 @@ signal cards_reordered(move: CardMove)
 ## The player clicked the zone or a card in it. Also emitted when the zone is empty.
 signal clicked(zone: CardZone3D)
 
-const ZonePreview := preload("res://addons/card_3d/internal/zone_preview.gd")
+const ZoneEditor := preload("res://addons/card_3d/internal/zone_editor.gd")
 
 static var _default_layout: CardZoneLayout
 static var _default_rules: CardZoneRules
@@ -79,13 +79,12 @@ var _is_previewing := false
 var _is_dying := false
 var _last_card_size := Vector2.ZERO  # so that the drop area fits once the zone is empty again
 var _table: CardTable3D
-var _editor_preview: ZonePreview
-var _is_preview_queued := false
+var _editor: ZoneEditor  # warnings and outlines, in the editor only
 
 
 func _notification(what: int) -> void:
 	if Engine.is_editor_hint():
-		_notification_in_editor(what)
+		_get_editor().on_notification(what)
 		return
 
 	match what:
@@ -105,66 +104,8 @@ func _notification(what: int) -> void:
 				_table.remove_zone(self)
 
 
-## In the editor a zone only shows where things will be. It moves nothing, so that opening a scene
-## never changes it.
-func _notification_in_editor(what: int) -> void:
-	match what:
-		NOTIFICATION_ENTER_TREE:
-			set_notify_transform(true)  # for the warning about scale
-			_on_setting_changed()
-			_update_table_warnings()
-		NOTIFICATION_EXIT_TREE:
-			_update_table_warnings()
-		NOTIFICATION_CHILD_ORDER_CHANGED:
-			_queue_editor_preview()
-		NOTIFICATION_TRANSFORM_CHANGED:
-			update_configuration_warnings()
-
-
 func _get_configuration_warnings() -> PackedStringArray:
-	var warnings: PackedStringArray = []
-	if not layout:
-		warnings.append(
-			"There is no layout, so the cards will be in a row. Choose one in the inspector."
-		)
-	elif not _can_preview(layout):
-		warnings.append(
-			(
-				"The layout's script does not start with @tool, so the editor cannot show where the"
-				+ " cards will be. It still works in the game."
-			)
-		)
-	if card_size.x <= 0.0 or card_size.y <= 0.0:
-		warnings.append("Card Size must be larger than zero.")
-	if drop_size != Vector2.ZERO and (drop_size.x <= 0.0 or drop_size.y <= 0.0):
-		warnings.append(
-			(
-				"Drop Size needs both a width and a height, or nothing can be dropped here."
-				+ " Set both to zero to fit it to the cards."
-			)
-		)
-
-	var zone_scale := global_basis.get_scale() if is_inside_tree() else scale
-	if (
-		not is_equal_approx(zone_scale.x, zone_scale.y)
-		or not is_equal_approx(zone_scale.y, zone_scale.z)
-	):
-		warnings.append(
-			(
-				"The zone is stretched, by its own scale or a parent's, so cards will bend as they"
-				+ " turn. Use the same scale for x, y and z."
-			)
-		)
-
-	var is_scene_root := is_inside_tree() and get_tree().edited_scene_root == self
-	if is_inside_tree() and not is_scene_root and not _find_table():
-		warnings.append(
-			(
-				"The zone is not below a CardTable3D, so the player cannot hover, click or drag its"
-				+ " cards. That is fine if code calls the table's add_zone(), or moves the cards."
-			)
-		)
-	return warnings
+	return _get_editor().get_warnings()
 
 
 ## The card at [param index], counted from the first. A negative index counts back from the last, so
@@ -446,7 +387,7 @@ func _end_preview() -> void:
 
 func _refresh() -> void:
 	if Engine.is_editor_hint():
-		_queue_editor_preview()
+		_get_editor().on_changed()
 		return
 
 	if not _cards.is_empty():
@@ -508,54 +449,10 @@ static func _expand_rect(rect: Rect2, order: Array[CardNode3D], slots: Array[Tra
 
 func _on_setting_changed() -> void:
 	if Engine.is_editor_hint():
-		update_configuration_warnings()
-		_queue_editor_preview()
+		_get_editor().on_changed()
 
 
-func _update_table_warnings() -> void:
-	var table := _find_table()
-	if table:
-		table.update_configuration_warnings.call_deferred()
-
-
-func _queue_editor_preview() -> void:
-	if not _is_preview_queued:
-		_is_preview_queued = true
-		_update_editor_preview.call_deferred()
-
-
-## Draws where cards will be. The outlines are an internal node, which is not saved with the scene.
-func _update_editor_preview() -> void:
-	_is_preview_queued = false
-	if not is_inside_tree():
-		return
-	if not _editor_preview:
-		_editor_preview = ZonePreview.new()
-		add_child(_editor_preview, false, Node.INTERNAL_MODE_BACK)
-
-	var count := _get_placed_cards().size()
-	if count == 0:
-		count = preview_count
-	var examples: Array[CardNode3D] = []
-	if _can_preview(_get_layout()):
-		for i in count:
-			var example := CardNode3D.new()
-			example.size = card_size
-			examples.append(example)
-	var slots: Array[Transform3D] = []
-	if not examples.is_empty():
-		slots = _get_slots_for(examples)
-
-	var drop_area := Rect2(-drop_size / 2.0, drop_size)
-	if drop_size == Vector2.ZERO:
-		drop_area = Rect2(-card_size / 2.0, card_size)
-		drop_area = _expand_rect(drop_area, examples, slots).grow(drop_margin)
-	_editor_preview.draw(slots, card_size, drop_area)
-	for example in examples:
-		example.free()
-
-
-## The editor can only run scripts that are marked with @tool.
-static func _can_preview(some_layout: CardZoneLayout) -> bool:
-	var script: Script = some_layout.get_script()
-	return script.is_tool()
+func _get_editor() -> ZoneEditor:
+	if not _editor:
+		_editor = ZoneEditor.new(self)
+	return _editor
