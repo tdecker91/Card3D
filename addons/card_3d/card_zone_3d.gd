@@ -1,4 +1,3 @@
-#reviewed
 @tool
 @icon("res://addons/card_3d/icons/card_zone_3d.svg")
 class_name CardZone3D

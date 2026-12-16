@@ -1,4 +1,3 @@
-#reviewed skimmed
 @tool
 @icon("res://addons/card_3d/icons/card_table_3d.svg")
 class_name CardTable3D

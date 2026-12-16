@@ -1,4 +1,3 @@
-#reviewed
 @tool
 extends RefCounted
 ## Everything a CardZone3D does only in the editor: its warnings, and outlines of where the cards
