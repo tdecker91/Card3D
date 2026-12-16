@@ -10,4 +10,4 @@ Card3D 4.0 is a rewrite, so a 3.x game needs its card code rewritten. Back up or
 4. Move your `DragStrategy` code into `CardZoneRules`.
 5. Connect to the new signals.
 
-The examples in `addons/card_3d/examples/` include the 3.x solitaire and battle games, rebuilt.
+Card3D 3.x, with its examples, stays available as a release on GitHub.
