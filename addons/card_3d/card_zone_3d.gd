@@ -130,8 +130,7 @@ func get_card_index(card: CardNode3D) -> int:
 	return _cards.find(card)
 
 
-## A copy of the list of cards, first to last. Changing it does not change the zone: use
-## [method add_cards], [method remove_cards] or [method set_order] for that.
+## A copy of the list of cards, first to last
 func get_cards() -> Array[CardNode3D]:
 	return _cards.duplicate()
 
@@ -151,27 +150,27 @@ func add_card(card: CardNode3D, index: int = -1) -> bool:
 ## there, in world space.
 ## [br][br]
 ## If anything is wrong, reports an error, changes nothing and returns false.
-func add_cards(new_cards: Array[CardNode3D], index: int = -1, stagger: float = 0.0) -> bool:
-	return _place(new_cards, index, stagger, false)
+func add_cards(cards: Array[CardNode3D], index: int = -1, stagger: float = 0.0) -> bool:
+	return _place(cards, index, stagger, false)
 
 
 ## Takes cards out of the zone and the scene. They are yours to keep or free.
-func remove_cards(old_cards: Array[CardNode3D]) -> bool:
-	if not _are_cards_valid(old_cards):
+func remove_cards(cards: Array[CardNode3D]) -> bool:
+	if not _are_cards_valid(cards):
 		return false
-	for card in old_cards:
+	for card in cards:
 		if card._zone != self:
 			push_error("CardZone3D: %s is not in %s, so it cannot be removed." % [card.name, name])
 			return false
-	if old_cards.is_empty():
+	if cards.is_empty():
 		return true
 
 	var move := CardMove.new()
-	move.cards = old_cards.duplicate()
+	move.cards = cards.duplicate()
 	move.from_zone = self
-	for card in old_cards:
+	for card in cards:
 		move.from_indices.append(_cards.find(card))
-	for card in old_cards:
+	for card in cards:
 		_cards.erase(card)
 		card._leave_zone()
 	_on_cards_changed()
@@ -182,9 +181,9 @@ func remove_cards(old_cards: Array[CardNode3D]) -> bool:
 
 ## Removes and frees all the cards.
 func clear() -> void:
-	var old_cards := get_cards()
-	remove_cards(old_cards)
-	for card in old_cards:
+	var cards := get_cards()
+	remove_cards(cards)
+	for card in cards:
 		if is_instance_valid(card):
 			card.queue_free()
 
@@ -202,17 +201,17 @@ func set_order(ordered_cards: Array[CardNode3D]) -> bool:
 
 
 ## Everything that puts cards into a zone ends up here, whether code or the player did it.
-func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player: bool) -> bool:
-	if not _are_cards_valid(new_cards):
+func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: bool) -> bool:
+	if not _are_cards_valid(cards):
 		return false
-	for card in new_cards:
+	for card in cards:
 		if card.is_ancestor_of(self):
 			push_error(
 				"CardZone3D: %s contains %s, so it cannot be added to it." % [card.name, name]
 			)
 			return false
 
-	var order: Array[CardNode3D] = _cards.filter(func(card): return not new_cards.has(card))
+	var order: Array[CardNode3D] = _cards.filter(func(card): return not cards.has(card))
 	if index == -1:
 		index = order.size()
 	if index < 0 or index > order.size():
@@ -223,24 +222,24 @@ func _place(new_cards: Array[CardNode3D], index: int, stagger: float, by_player:
 			)
 		)
 		return false
-	var moves := _describe_moves(new_cards, index, by_player)
-	for i in new_cards.size():
-		order.insert(index + i, new_cards[i])
+	var moves := _describe_moves(cards, index, by_player)
+	for i in cards.size():
+		order.insert(index + i, cards[i])
 	if order == _cards:
 		return true
 
 	# From here on nothing can fail
 	var sources: Array[CardZone3D] = []
-	for card in new_cards:
+	for card in cards:
 		if card._zone and card._zone != self:
 			card._zone._cards.erase(card)
 			if not sources.has(card._zone):
 				sources.append(card._zone)
 	_cards = order
-	for i in new_cards.size():
-		if new_cards[i]._zone != self:
-			new_cards[i]._enter_zone(self, i * stagger)
-		_sort_child(index + i, new_cards.size())
+	for i in cards.size():
+		if cards[i]._zone != self:
+			cards[i]._enter_zone(self, i * stagger)
+		_sort_child(index + i, cards.size())
 	for source in sources:
 		source._on_cards_changed()
 	_on_cards_changed()
@@ -268,10 +267,10 @@ func _sort_child(index: int, count: int) -> void:
 
 
 ## One move for each run of cards that come from the same place.
-func _describe_moves(new_cards: Array[CardNode3D], index: int, by_player: bool) -> Array[CardMove]:
+func _describe_moves(cards: Array[CardNode3D], index: int, by_player: bool) -> Array[CardMove]:
 	var moves: Array[CardMove] = []
-	for i in new_cards.size():
-		var card := new_cards[i]
+	for i in cards.size():
+		var card := cards[i]
 		if moves.is_empty() or moves.back().from_zone != card._zone:
 			var move := CardMove.new()
 			move.from_zone = card._zone
