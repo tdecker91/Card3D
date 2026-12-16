@@ -128,12 +128,10 @@ func is_won() -> bool:
 
 func _on_cards_moved(move: CardMove) -> void:
 	_remember(move.cards, move.from_zone, move.from_indices[0], true)
-	_reveal(move.from_zone)
-	_update_status()
-	_celebrate()
+	_after_move(move.from_zone)
 
 
-## A click sends a card up if it fits anywhere.
+## A click sends the top card of a column or the waste up, if it fits.
 func _send_to_foundation(card: PlayingCard) -> void:
 	var from := card.zone
 	if from == stock or foundations.has(from) or card != from.get_card(-1):
@@ -143,32 +141,29 @@ func _send_to_foundation(card: PlayingCard) -> void:
 		if rules.fits(card, foundation):
 			_remember([card], from, from.get_card_count() - 1, true)
 			foundation.add_card(card)
-			_reveal(from)
-			_update_status()
-			_celebrate()
+			_after_move(from)
 			return
 
 
-## Turns over the card that was underneath.
-func _reveal(zone: CardZone3D) -> void:
-	if columns.has(zone) and zone.get_card_count() > 0 and not zone.get_card(-1).face_up:
-		zone.get_card(-1).face_up = true
-		_history.back().revealed = zone.get_card(-1)
+## Turns over the card left on top of a column, and ends the game if that was the last move.
+func _after_move(from: CardZone3D) -> void:
+	if columns.has(from) and from.get_card_count() > 0 and not from.get_card(-1).face_up:
+		var top := from.get_card(-1)
+		top.face_up = true
+		_history.back().revealed = top
+	_update_status()
+	_celebrate()
 
 
 func _remember(cards: Array[CardNode3D], from: CardZone3D, index: int, was_face_up: bool) -> void:
-	(
-		_history
-		. append(
-			{
-				"cards": cards.duplicate(),
-				"from": from,
-				"index": index,
-				"was_face_up": was_face_up,
-				"revealed": null,
-			}
-		)
-	)
+	var entry := {
+		"cards": cards.duplicate(),
+		"from": from,
+		"index": index,
+		"was_face_up": was_face_up,
+		"revealed": null,
+	}
+	_history.append(entry)
 
 
 func _update_status() -> void:
@@ -176,7 +171,7 @@ func _update_status() -> void:
 	%Undo.disabled = _history.is_empty()
 
 
-## Waits for the last card to land first.
+## Plays the win animation once the last card has landed.
 func _celebrate() -> void:
 	if not is_won():
 		return
