@@ -58,12 +58,15 @@ func _ready() -> void:
 	)
 
 
-## A card is any Node3D content inside a CardNode3D, facing +Z. Here: a white card with a number.
+## A card is any Node3D content inside a CardNode3D, facing +Z. Here: a coloured card with a number.
 func make_card(text: String) -> CardNode3D:
 	var card := CardNode3D.new()
 	card.name = text
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color.from_hsv(randf(), 0.35, 1.0)
 	var quad := QuadMesh.new()
 	quad.size = card.size
+	quad.material = paint
 	var face := MeshInstance3D.new()
 	face.mesh = quad
 	card.add_child(face)
