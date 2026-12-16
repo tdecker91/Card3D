@@ -259,7 +259,7 @@ func drop_on(zone: CardZone3D, index: int = -1) -> bool:
 	if _is_on_held_card(zone):
 		push_error("CardTable3D: %s is on a held card, so it cannot be dropped there." % zone.name)
 		return false
-	var room := _without_held(zone).size()
+	var room := zone._order_without(_held).size()
 	if index < -1 or index > room:
 		push_error(
 			(
@@ -352,7 +352,7 @@ func _drop() -> bool:
 
 	var move := _describe_move(zone, index)
 	var is_allowed := _is_allowed(move)
-	var is_change := _with_held(zone, index) != zone._cards
+	var is_change := zone._order_with(_held, index) != zone._cards
 	var cards := _end_gesture()
 	_let_go = cards
 	# Rules are the game's code, so check that they left the cards alone
@@ -435,7 +435,7 @@ func _update_target() -> void:
 
 func _set_target(zone: CardZone3D, index: int) -> void:
 	if zone and not zone._get_rules().allow_insert:
-		index = _without_held(zone).size()
+		index = zone._order_without(_held).size()
 	var is_same_place := zone == _target and index == _target_index and not _must_ask_again
 	var was_allowed := _is_target_allowed
 	_must_ask_again = false
@@ -453,9 +453,9 @@ func _set_target(zone: CardZone3D, index: int) -> void:
 		return
 
 	if _is_target_allowed:
-		zone._preview(_with_held(zone, index))
+		zone._preview(zone._order_with(_held, index))
 		if zone != _source:
-			_source._preview(_without_held(_source))
+			_source._preview(_source._order_without(_held))
 	else:
 		_source._end_preview()
 		if zone:
@@ -491,26 +491,15 @@ func _describe_move(zone: CardZone3D, index: int) -> CardMove:
 	return move
 
 
-func _without_held(zone: CardZone3D) -> Array[CardNode3D]:
-	return zone._cards.filter(func(card): return not _held.has(card))
-
-
-func _with_held(zone: CardZone3D, index: int) -> Array[CardNode3D]:
-	var order := _without_held(zone)
-	for i in _held.size():
-		order.insert(index + i, _held[i])
-	return order
-
-
 func _find_drop_index(zone: CardZone3D) -> int:
-	var room := _without_held(zone).size()
+	var room := zone._order_without(_held).size()
 	var hit: Variant = _hit(_get_ray(_pointer_position), zone.global_transform)
 	if hit == null:
 		return room
 
 	# Lay the zone out with the cards in it. They can go in any place but the last few, which are
 	# taken by the rest of the held cards.
-	var slots := zone._get_slots_for(_with_held(zone, room)).slice(0, room + 1)
+	var slots := zone._get_slots_for(zone._order_with(_held, room)).slice(0, room + 1)
 	# Held cards keep the size they have in their own zone
 	var to_zone := zone.global_transform.affine_inverse().basis * _get_held_basis(zone)
 	var point: Vector3 = (

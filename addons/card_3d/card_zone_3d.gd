@@ -202,6 +202,7 @@ func set_order(ordered_cards: Array[CardNode3D]) -> bool:
 
 ## Everything that puts cards into a zone ends up here, whether code or the player did it.
 func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: bool) -> bool:
+	# Check
 	if not _are_cards_valid(cards):
 		return false
 	for card in cards:
@@ -211,30 +212,26 @@ func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: boo
 			)
 			return false
 
-	var order: Array[CardNode3D] = _cards.filter(func(card): return not cards.has(card))
+	var room := _order_without(cards).size()
 	if index == -1:
-		index = order.size()
-	if index < 0 or index > order.size():
+		index = room
+	if index < 0 or index > room:
 		push_error(
 			(
 				"CardZone3D: index %d is out of range in %s, which has room for 0 to %d."
-				% [index, name, order.size()]
+				% [index, name, room]
 			)
 		)
 		return false
+
+	# Plan
 	var moves := _describe_moves(cards, index, by_player)
-	for i in cards.size():
-		order.insert(index + i, cards[i])
+	var order := _order_with(cards, index)
 	if order == _cards:
 		return true
 
-	# From here on nothing can fail
-	var sources: Array[CardZone3D] = []
-	for card in cards:
-		if card._zone and card._zone != self:
-			card._zone._cards.erase(card)
-			if not sources.has(card._zone):
-				sources.append(card._zone)
+	# Commit. From here on nothing can fail
+	var sources := _take_from_other_zones(cards)
 	_cards = order
 	for i in cards.size():
 		if cards[i]._zone != self:
@@ -244,6 +241,38 @@ func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: boo
 		source._on_cards_changed()
 	_on_cards_changed()
 
+	# Report
+	_emit_moves(moves)
+	return true
+
+
+## The cards without [param cards], in order.
+func _order_without(cards: Array[CardNode3D]) -> Array[CardNode3D]:
+	return _cards.filter(func(card): return not cards.has(card))
+
+
+## The order if [param cards] were moved to [param index], which is counted without them.
+func _order_with(cards: Array[CardNode3D], index: int) -> Array[CardNode3D]:
+	var order := _order_without(cards)
+	for i in cards.size():
+		order.insert(index + i, cards[i])
+	return order
+
+
+## Takes [param cards] out of the lists of the zones they are in, other than this one. Returns those
+## zones.
+func _take_from_other_zones(cards: Array[CardNode3D]) -> Array[CardZone3D]:
+	var sources: Array[CardZone3D] = []
+	for card in cards:
+		if card._zone and card._zone != self:
+			card._zone._cards.erase(card)
+			if not sources.has(card._zone):
+				sources.append(card._zone)
+	return sources
+
+
+## Tells everyone about [param moves], once the zones are up to date.
+func _emit_moves(moves: Array[CardMove]) -> void:
 	for move in moves:
 		if move.from_zone == self:
 			cards_reordered.emit(move)
@@ -251,7 +280,6 @@ func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: boo
 		if is_instance_valid(move.from_zone):
 			move.from_zone.cards_removed.emit(move)
 		cards_added.emit(move)
-	return true
 
 
 ## Keeps child nodes in the order of the cards, so that a copy or a saved scene has it too.
