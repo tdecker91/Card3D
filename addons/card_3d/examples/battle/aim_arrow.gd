@@ -76,9 +76,7 @@ func _draw(to: Vector3) -> void:
 
 
 ## The tip is at [param place].
-func _add_chevron(
-	shape: ImmediateMesh, place: Vector3, heading: Vector3, size: float, color: Color
-) -> void:
+func _add_chevron(shape: ImmediateMesh, place: Vector3, heading: Vector3, size: float, color: Color) -> void:
 	for edge: float in [0.1, 0.0]:
 		var tip := place + heading * edge * 1.6
 		var side := heading.cross(Vector3.BACK) * (size * 0.75 + edge * 1.2)

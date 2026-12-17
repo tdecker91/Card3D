@@ -35,8 +35,7 @@ const VIEWS: Dictionary[String, Dictionary] = {
 	"From above": {"camera.around": 0, "camera.above": 88, "camera.distance": 30, "camera.fov": 45},
 	"Battle": {"camera.around": 0, "camera.above": 72, "camera.distance": 36, "camera.fov": 34},
 	"Low": {"camera.around": 0, "camera.above": 32, "camera.distance": 21, "camera.fov": 55},
-	"Whole table":
-	{"camera.around": 0, "camera.above": 60, "camera.distance": 38, "camera.fov": 50},
+	"Whole table": {"camera.around": 0, "camera.above": 60, "camera.distance": 38, "camera.fov": 50},
 }
 
 var hands: Array[CardZone3D] = []
@@ -73,12 +72,8 @@ func _ready() -> void:
 	%ShowPanel.toggled.connect(_show_panel)
 	_show_panel(false)
 	camera.turned.connect(_turn_camera)
-	camera.zoomed.connect(
-		func(by): panel.set_value("camera.distance", panel.get_value("camera.distance") + by)
-	)
-	table.cards_moved.connect(
-		func(move: CardMove): _say("Moved %d to %s" % [move.cards.size(), move.to_zone.name])
-	)
+	camera.zoomed.connect(func(by): panel.set_value("camera.distance", panel.get_value("camera.distance") + by))
+	table.cards_moved.connect(func(move: CardMove): _say("Moved %d to %s" % [move.cards.size(), move.to_zone.name]))
 	table.drop_rejected.connect(func(move: CardMove): _say("%s said no" % move.to_zone.name))
 	table.cards_targeted.connect(_on_cards_targeted)
 	table.drag_target_changed.connect(_on_drag_target_changed)
@@ -121,9 +116,7 @@ func draw_card() -> void:
 func sort_hands() -> void:
 	for hand in hands:
 		var cards := hand.get_cards()
-		cards.sort_custom(
-			func(a: PlayingCard, b: PlayingCard): return a.suit * 13 + a.rank < b.suit * 13 + b.rank
-		)
+		cards.sort_custom(func(a: PlayingCard, b: PlayingCard): return a.suit * 13 + a.rank < b.suit * 13 + b.rank)
 		hand.set_order(cards)
 
 
@@ -248,9 +241,7 @@ func _add_player_settings() -> void:
 	var box := panel.add_section("Players and piles", true)
 	panel.add_switch(box, "table.discard", "Discard pile", false, _show_discard)
 	panel.add_switch(box, "table.columns", "Solitaire columns", false, _show_columns)
-	panel.add_slider(
-		box, "players.count", "Players", Vector3(1, MAX_PLAYERS, 1), 1, _set_player_count
-	)
+	panel.add_slider(box, "players.count", "Players", Vector3(1, MAX_PLAYERS, 1), 1, _set_player_count)
 	_seat_choice = panel.add_choice(box, "players.seat", "Sit at", ["Player 1"], 0, _sit_at)
 	var ignore := func(_value): pass  # deal() reads these when it runs
 	panel.add_slider(box, "deal.count", "Cards each deal", Vector3(1, 13, 1), 7, ignore)
@@ -307,25 +298,12 @@ func _add_shape_settings(title: String, key: String, get_zones: Callable, shape:
 func _add_camera_settings() -> void:
 	var box := panel.add_section("Camera (right-drag, wheel)")
 	panel.add_presets(box, VIEWS)
+	panel.add_slider(box, "camera.above", "Height (90 is above)", Vector3(5, 90, 1), 55, _set_on_camera("above"))
+	panel.add_slider(box, "camera.around", "Around", Vector3(-180, 180, 1), 0, _set_on_camera("around"))
+	panel.add_slider(box, "camera.distance", "Distance", Vector3(8, 60, 0.5), 22, _set_on_camera("distance"))
+	panel.add_slider(box, "camera.fov", "Field of view (°)", Vector3(15, 100, 1), 50, _set_on_camera("fov"))
 	panel.add_slider(
-		box, "camera.above", "Height (90 is above)", Vector3(5, 90, 1), 55, _set_on_camera("above")
-	)
-	panel.add_slider(
-		box, "camera.around", "Around", Vector3(-180, 180, 1), 0, _set_on_camera("around")
-	)
-	panel.add_slider(
-		box, "camera.distance", "Distance", Vector3(8, 60, 0.5), 22, _set_on_camera("distance")
-	)
-	panel.add_slider(
-		box, "camera.fov", "Field of view (°)", Vector3(15, 100, 1), 50, _set_on_camera("fov")
-	)
-	panel.add_slider(
-		box,
-		"camera.glide_time",
-		"Glide time (s)",
-		Vector3(0, 2, 0.05),
-		0.25,
-		_set_on_camera("glide_time")
+		box, "camera.glide_time", "Glide time (s)", Vector3(0, 2, 0.05), 0.25, _set_on_camera("glide_time")
 	)
 
 
@@ -333,23 +311,11 @@ func _add_motion_settings() -> void:
 	var box := panel.add_section("Motion")
 	panel.add_presets(box, FEELS)
 	panel.add_slider(
-		box,
-		"zone.settle_time",
-		"Settle time (s)",
-		Vector3(0, 2, 0.01),
-		row.settle_time,
-		_set_on_zones("settle_time")
+		box, "zone.settle_time", "Settle time (s)", Vector3(0, 2, 0.01), row.settle_time, _set_on_zones("settle_time")
 	)
+	panel.add_slider(box, "zone.bounce", "Bounce", Vector3(0, 0.5, 0.01), row.bounce, _set_on_zones("bounce"))
 	panel.add_slider(
-		box, "zone.bounce", "Bounce", Vector3(0, 0.5, 0.01), row.bounce, _set_on_zones("bounce")
-	)
-	panel.add_slider(
-		box,
-		"time.speed",
-		"Slow motion",
-		Vector3(0.05, 1, 0.05),
-		1,
-		func(value): Engine.time_scale = value
+		box, "time.speed", "Slow motion", Vector3(0.05, 1, 0.05), 1, func(value): Engine.time_scale = value
 	)
 
 
@@ -390,12 +356,7 @@ func _add_drag_settings() -> void:
 					card.set_indexed(property, value)
 		)
 	panel.add_slider(
-		box,
-		"zone.drop_margin",
-		"Drop area margin",
-		Vector3(0, 4, 0.05),
-		row.drop_margin,
-		_set_on_zones("drop_margin")
+		box, "zone.drop_margin", "Drop area margin", Vector3(0, 4, 0.05), row.drop_margin, _set_on_zones("drop_margin")
 	)
 
 
@@ -424,11 +385,7 @@ func _add_rule_settings() -> void:
 	]:
 		var property: String = setting[0]
 		panel.add_switch(
-			box,
-			"hand.rules." + property,
-			setting[1],
-			true,
-			func(value): hands[0].rules.set(property, value)
+			box, "hand.rules." + property, setting[1], true, func(value): hands[0].rules.set(property, value)
 		)
 	panel.add_choice(
 		box,
@@ -503,9 +460,7 @@ func _sit_at(index: int) -> void:
 
 ## Spreads the hands evenly around the table, each facing its own player.
 func _place_hands() -> void:
-	var table_size := Vector2(
-		panel.get_value("seat.side_distance"), panel.get_value("seat.distance")
-	)
+	var table_size := Vector2(panel.get_value("seat.side_distance"), panel.get_value("seat.distance"))
 	var height: float = panel.get_value("seat.height")
 	var lean := Basis(Vector3.RIGHT, -deg_to_rad(panel.get_value("seat.lean")))
 	for i in hands.size():

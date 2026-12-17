@@ -14,8 +14,8 @@ jobs:
         with:
           python-version: "3.x"
       - run: pip install "gdtoolkit==4.*"
-      - run: gdlint addons reel tests
-      - run: gdformat --check --line-length 100 addons reel tests
+      - run: gdlint addons tests
+      - run: gdformat --check --line-length 120 addons tests
 
   test:
     name: Tests (Godot ${{ matrix.godot }})

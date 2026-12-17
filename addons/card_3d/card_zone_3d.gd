@@ -114,9 +114,7 @@ func _get_configuration_warnings() -> PackedStringArray:
 func get_card(index: int) -> CardNode3D:
 	var count := _cards.size()
 	if index < -count or index >= count:
-		push_error(
-			"CardZone3D: index %d is out of range in %s, which has %d cards." % [index, name, count]
-		)
+		push_error("CardZone3D: index %d is out of range in %s, which has %d cards." % [index, name, count])
 		return null
 	return _cards[index]
 
@@ -192,10 +190,7 @@ func clear() -> void:
 ## Puts the cards in a new order. Pass all of them, for example a sorted or shuffled
 ## [method get_cards].
 func set_order(ordered_cards: Array[CardNode3D]) -> bool:
-	if (
-		ordered_cards.size() != _cards.size()
-		or ordered_cards.any(func(card): return not _cards.has(card))
-	):
+	if ordered_cards.size() != _cards.size() or ordered_cards.any(func(card): return not _cards.has(card)):
 		push_error("CardZone3D: set_order needs exactly the cards that are in %s." % name)
 		return false
 	return _place(ordered_cards, 0, 0.0, false)
@@ -208,21 +203,14 @@ func _place(cards: Array[CardNode3D], index: int, stagger: float, by_player: boo
 		return false
 	for card in cards:
 		if card.is_ancestor_of(self):
-			push_error(
-				"CardZone3D: %s contains %s, so it cannot be added to it." % [card.name, name]
-			)
+			push_error("CardZone3D: %s contains %s, so it cannot be added to it." % [card.name, name])
 			return false
 
 	var room := _order_without(cards).size()
 	if index == -1:
 		index = room
 	if index < 0 or index > room:
-		push_error(
-			(
-				"CardZone3D: index %d is out of range in %s, which has room for 0 to %d."
-				% [index, name, room]
-			)
-		)
+		push_error("CardZone3D: index %d is out of range in %s, which has room for 0 to %d." % [index, name, room])
 		return false
 
 	# Plan
@@ -438,12 +426,7 @@ func _get_slot(card: CardNode3D) -> Transform3D:
 func _get_slots_for(order: Array[CardNode3D]) -> Array[Transform3D]:
 	var slots := _get_layout().get_slots(order)
 	if slots.size() != order.size():
-		push_error(
-			(
-				"CardZone3D: the layout of %s returned %d slots for %d cards."
-				% [name, slots.size(), order.size()]
-			)
-		)
+		push_error("CardZone3D: the layout of %s returned %d slots for %d cards." % [name, slots.size(), order.size()])
 		slots.resize(order.size())
 	return slots
 

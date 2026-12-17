@@ -97,9 +97,7 @@ func _get_configuration_warnings() -> PackedStringArray:
 	if size.x <= 0.0 or size.y <= 0.0:
 		warnings.append("Size must be larger than zero, or the card cannot be clicked or dragged.")
 	if not scale.is_equal_approx(Vector3.ONE):
-		warnings.append(
-			"The zone overwrites the card's own scale. Scale the nodes inside the card instead."
-		)
+		warnings.append("The zone overwrites the card's own scale. Scale the nodes inside the card instead.")
 	return warnings
 
 
@@ -132,11 +130,7 @@ func _advance(delta: float) -> void:
 		_is_travelling = false
 		settled.emit(self)
 		return
-	if (
-		_hover_amount == (1.0 if _is_hovered else 0.0)
-		and _flip_amount == flip_goal
-		and _tilt == _tilt_goal
-	):
+	if _hover_amount == (1.0 if _is_hovered else 0.0) and _flip_amount == flip_goal and _tilt == _tilt_goal:
 		set_process_internal(false)
 
 
@@ -170,9 +164,7 @@ func _enter_zone(new_zone: CardZone3D, delay: float) -> void:
 		speed = _spring.velocity
 	if had_parent and can_place:
 		var parent_transform := (
-			(get_parent() as Node3D).global_transform
-			if get_parent() is Node3D
-			else Transform3D.IDENTITY
+			(get_parent() as Node3D).global_transform if get_parent() is Node3D else Transform3D.IDENTITY
 		)
 		pose = parent_transform * pose
 		speed = parent_transform.basis * speed
@@ -233,9 +225,7 @@ func _set_hovered(value: bool) -> void:
 
 
 ## Places a held card. Exact once it has caught up, so that the card stays under the pointer.
-func _hold_at(
-	world_position: Vector3, world_rotation: Quaternion, tilt: Vector2, delta: float
-) -> void:
+func _hold_at(world_position: Vector3, world_rotation: Quaternion, tilt: Vector2, delta: float) -> void:
 	var to_zone := _zone.global_transform.affine_inverse()
 	var goal := to_zone.basis.get_rotation_quaternion() * world_rotation
 	var place := to_zone * world_position

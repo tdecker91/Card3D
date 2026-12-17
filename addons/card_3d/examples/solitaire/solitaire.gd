@@ -13,9 +13,8 @@ var _history: Array[Dictionary] = []
 @onready var table: CardTable3D = $Table
 @onready var stock: CardZone3D = $Table/Stock
 @onready var waste: CardZone3D = $Table/Waste
-@onready var foundations: Array[CardZone3D] = [
-	$Table/Foundation1, $Table/Foundation2, $Table/Foundation3, $Table/Foundation4
-]
+@onready
+var foundations: Array[CardZone3D] = [$Table/Foundation1, $Table/Foundation2, $Table/Foundation3, $Table/Foundation4]
 @onready var columns: Array[CardZone3D] = [
 	$Table/Column1,
 	$Table/Column2,

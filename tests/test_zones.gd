@@ -7,13 +7,9 @@ var _log: PackedStringArray = []
 
 
 func _record(zone: CardZone3D) -> void:
-	zone.cards_added.connect(
-		func(move): _log.append("%s+%s@%d" % [zone.name, names_of(move.cards), move.to_index])
-	)
+	zone.cards_added.connect(func(move): _log.append("%s+%s@%d" % [zone.name, names_of(move.cards), move.to_index]))
 	zone.cards_removed.connect(func(move): _log.append("%s-%s" % [zone.name, names_of(move.cards)]))
-	zone.cards_reordered.connect(
-		func(move): _log.append("%s~%s@%d" % [zone.name, names_of(move.cards), move.to_index])
-	)
+	zone.cards_reordered.connect(func(move): _log.append("%s~%s@%d" % [zone.name, names_of(move.cards), move.to_index]))
 
 
 func test_move_several_at_once() -> void:

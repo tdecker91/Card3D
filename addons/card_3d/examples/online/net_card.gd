@@ -4,9 +4,7 @@ extends CardNode3D
 const PlayingCard := preload("res://addons/card_3d/examples/playing_card.gd")
 const SUITS := PlayingCard.SUITS
 const RANKS := PlayingCard.RANKS
-const NAMES: PackedStringArray = [
-	"ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"
-]
+const NAMES: PackedStringArray = ["ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"]
 const UNKNOWN := -1
 
 ## From 0 to 51, or [constant UNKNOWN].

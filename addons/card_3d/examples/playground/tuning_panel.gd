@@ -48,12 +48,7 @@ func add_slider(
 
 
 func add_choice(
-	parent: Control,
-	key: String,
-	title: String,
-	options: PackedStringArray,
-	value: int,
-	on_change: Callable
+	parent: Control, key: String, title: String, options: PackedStringArray, value: int, on_change: Callable
 ) -> OptionButton:
 	var choice := OptionButton.new()
 	choice.focus_mode = Control.FOCUS_NONE
@@ -72,20 +67,14 @@ func add_choice(
 	return choice
 
 
-func add_switch(
-	parent: Control, key: String, title: String, value: bool, on_change: Callable
-) -> void:
+func add_switch(parent: Control, key: String, title: String, value: bool, on_change: Callable) -> void:
 	var button := CheckButton.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.text = title
 	button.button_pressed = value
 	button.toggled.connect(on_change)
 	parent.add_child(button)
-	_remember(
-		key,
-		func(): return button.button_pressed,
-		func(new_value): button.button_pressed = new_value
-	)
+	_remember(key, func(): return button.button_pressed, func(new_value): button.button_pressed = new_value)
 
 
 ## Buttons that each change several settings. [param presets] holds the settings under each title.

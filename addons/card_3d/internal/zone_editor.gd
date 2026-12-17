@@ -43,9 +43,7 @@ func get_warnings() -> PackedStringArray:
 	var zone := _zone
 	var warnings: PackedStringArray = []
 	if not zone.layout:
-		warnings.append(
-			"There is no layout, so the cards will be in a row. Choose one in the inspector."
-		)
+		warnings.append("There is no layout, so the cards will be in a row. Choose one in the inspector.")
 	elif not _can_preview(zone.layout):
 		warnings.append(
 			(
@@ -64,10 +62,7 @@ func get_warnings() -> PackedStringArray:
 		)
 
 	var zone_scale := zone.global_basis.get_scale() if zone.is_inside_tree() else zone.scale
-	if (
-		not is_equal_approx(zone_scale.x, zone_scale.y)
-		or not is_equal_approx(zone_scale.y, zone_scale.z)
-	):
+	if not is_equal_approx(zone_scale.x, zone_scale.y) or not is_equal_approx(zone_scale.y, zone_scale.z):
 		warnings.append(
 			(
 				"The zone is stretched, by its own scale or a parent's, so cards will bend as they"

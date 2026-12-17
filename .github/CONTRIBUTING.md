@@ -18,8 +18,8 @@ See [gdtoolkit](https://github.com/Scony/gdtoolkit) for installation and usage i
 To lint and check formatting:
 
 ```bash
-gdlint addons reel tests
-gdformat --check --line-length 100 addons reel tests
+gdlint addons tests
+gdformat --check --line-length 120 addons tests
 ```
 
 To run the tests (Godot 4.5 or later):

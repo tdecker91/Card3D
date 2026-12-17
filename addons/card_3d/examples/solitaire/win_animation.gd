@@ -125,9 +125,7 @@ func _get_visible_area() -> Rect2:
 	var corners: Array[Vector3] = []
 	for corner: Vector2 in [Vector2(0.5, 1.0), Vector2.ZERO, Vector2(1.0, 0.0)]:
 		var pixel := corner * size
-		var hit: Variant = plane.intersects_ray(
-			camera.project_ray_origin(pixel), camera.project_ray_normal(pixel)
-		)
+		var hit: Variant = plane.intersects_ray(camera.project_ray_origin(pixel), camera.project_ray_normal(pixel))
 		if hit == null:
 			return Rect2(-20.0, -9.5, 40.0, 30.0)
 		corners.append(to_local(hit))

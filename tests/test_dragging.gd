@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## The player moving cards. Covers the regression list in docs/AUDIT.md.
+## The player moving cards, including regression tests for bugs in 3.x.
 
 const EMPTY := Vector2(60, 330)
 
@@ -76,9 +76,7 @@ func test_tiny_movement_changes_nothing() -> void:
 	for layout: CardZoneLayout in _all_layouts():
 		hand.layout = layout
 		for card in hand.get_cards():
-			for offset: Vector2 in [
-				Vector2(11, 0), Vector2(-11, 0), Vector2(0, 11), Vector2(0, -11)
-			]:
+			for offset: Vector2 in [Vector2(11, 0), Vector2(-11, 0), Vector2(0, 11), Vector2(0, -11)]:
 				# The corner of the card that is always visible
 				var from := over(card, Vector3(-1.1, 1.55, 0))
 				press(from)
@@ -152,11 +150,7 @@ func test_held_card_stays_under_the_pointer() -> void:
 		await settle()
 		var miss := on_screen(card.global_transform * GRIP).distance_to(to)
 		check(miss < 1.0, true, "grip under the pointer, off by %f" % miss)
-		check(
-			card.global_basis.z.dot(table._get_hold_plane().basis.z) > 0.999,
-			true,
-			"lies like the zone"
-		)
+		check(card.global_basis.z.dot(table._get_hold_plane().basis.z) > 0.999, true, "lies like the zone")
 		table.cancel_drag()
 
 
@@ -290,8 +284,7 @@ func test_handlers_may_free_and_move() -> void:
 func test_drag_target_changed() -> void:
 	var targets: PackedStringArray = []
 	table.drag_target_changed.connect(
-		func(zone, is_allowed, _card):
-			targets.append("%s %s" % [zone.name if zone else &"none", is_allowed])
+		func(zone, is_allowed, _card): targets.append("%s %s" % [zone.name if zone else &"none", is_allowed])
 	)
 	table.drag_ended.connect(func(_cards): targets.append("end"))
 	var up := on_screen(pile.global_position)

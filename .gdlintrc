@@ -1,4 +1,4 @@
-max-line-length: 100
+max-line-length: 120
 max-public-methods: 40
 excluded_directories: !!set
   .git: null

@@ -114,9 +114,7 @@ func _get_configuration_warnings() -> PackedStringArray:
 
 
 func _has_zone_below(node: Node) -> bool:
-	return node.get_children().any(
-		func(child): return child is CardZone3D or _has_zone_below(child)
-	)
+	return node.get_children().any(func(child): return child is CardZone3D or _has_zone_below(child))
 
 
 ## Follows the pointer while a button is down. UI above the table cannot interrupt a drag here.
@@ -272,10 +270,7 @@ func drop_on(zone: CardZone3D, index: int = -1) -> bool:
 	var room := zone._order_without(_held).size()
 	if index < -1 or index > room:
 		push_error(
-			(
-				"CardTable3D: index %d is out of range in %s, which has room for 0 to %d."
-				% [index, zone.name, room]
-			)
+			"CardTable3D: index %d is out of range in %s, which has room for 0 to %d." % [index, zone.name, room]
 		)
 		return false
 	_set_target(zone, room if index == -1 else index)
@@ -348,12 +343,7 @@ func _start_drag() -> bool:
 		return false
 	for card in cards:
 		if not is_instance_valid(card) or card._zone != _source:
-			push_error(
-				(
-					"CardTable3D: the rules of %s returned a card to drag that is not in it."
-					% _source.name
-				)
-			)
+			push_error("CardTable3D: the rules of %s returned a card to drag that is not in it." % _source.name)
 			return false
 
 	_set_hovered(null)
@@ -532,9 +522,7 @@ func _report_target() -> void:
 	_reported_target = id
 	_reported_card = card_id
 	_is_reported_allowed = is_allowed
-	drag_target_changed.emit(
-		_target, is_allowed, _target_card if is_instance_valid(_target_card) else null
-	)
+	drag_target_changed.emit(_target, is_allowed, _target_card if is_instance_valid(_target_card) else null)
 
 
 func _get_drop_mode(zone: CardZone3D) -> CardZoneRules.DropMode:
@@ -571,10 +559,7 @@ func _find_drop_index(zone: CardZone3D) -> int:
 	var slots := zone._get_slots_for(zone._order_with(_held, room)).slice(0, room + 1)
 	# Held cards keep the size they have in their own zone
 	var to_zone := zone.global_transform.affine_inverse().basis * _get_held_basis(zone)
-	var point: Vector3 = (
-		zone.global_transform.affine_inverse() * hit
-		+ to_zone * (_held_poses[0].origin - _grab_offset)
-	)
+	var point: Vector3 = zone.global_transform.affine_inverse() * hit + to_zone * (_held_poses[0].origin - _grab_offset)
 	return clampi(zone._get_layout().get_drop_index(point, slots), 0, room)
 
 
@@ -602,9 +587,7 @@ func _hold_cards(delta: float) -> void:
 	var pose := Transform3D(held_basis, goal)
 	for i in _held.size():
 		var rotation_offset := _held_poses[i].basis.get_rotation_quaternion()
-		_held[i]._hold_at(
-			pose * _held_poses[i].origin, rotation_goal * rotation_offset, lean, delta
-		)
+		_held[i]._hold_at(pose * _held_poses[i].origin, rotation_goal * rotation_offset, lean, delta)
 
 
 func _get_hold_plane() -> Transform3D:

@@ -39,6 +39,4 @@ func advance(goal: Vector3, settle_time: float, bounce: float, delta: float) -> 
 	var c := cos(swing * delta)
 	var s := sin(swing * delta)
 	value = goal + (offset * c + push * s) * decay
-	velocity = (
-		(velocity * c - (velocity * damping * rate + offset * rate * rate) / swing * s) * decay
-	)
+	velocity = ((velocity * c - (velocity * damping * rate + offset * rate * rate) / swing * s) * decay)

@@ -2,9 +2,7 @@ extends CardNode3D
 ## A playing card for the demo: two pictures, back to back.
 
 const SUITS: PackedStringArray = ["clubs", "diamonds", "hearts", "spades"]
-const RANKS: PackedStringArray = [
-	"A", "02", "03", "04", "05", "06", "07", "08", "09", "10", "J", "Q", "K"
-]
+const RANKS: PackedStringArray = ["A", "02", "03", "04", "05", "06", "07", "08", "09", "10", "J", "Q", "K"]
 
 var rank: int  # 1 is the ace, 13 the king
 var suit: int

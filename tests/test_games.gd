@@ -145,9 +145,7 @@ func test_solitaire_win_animation_leaves_the_game_alone() -> void:
 	animation.play(game.foundations)
 	for i in 60:
 		animation._advance()
-	check(
-		game.foundations.any(func(zone): return not zone.get_card(-1).visible), true, "taking off"
-	)
+	check(game.foundations.any(func(zone): return not zone.get_card(-1).visible), true, "taking off")
 	animation.stop()
 	check(game.foundations.all(func(zone): return zone.get_card(-1).visible), true, "all back")
 
@@ -160,11 +158,7 @@ func test_solitaire_win_animation_leaves_the_game_alone() -> void:
 	check(animation._hidden.size(), 52, "every card flew")
 	game.deal()
 	check(game.is_won(), false, "a new game")
-	check(
-		animation.get_children().all(func(trail): return trail.is_queued_for_deletion()),
-		true,
-		"clean"
-	)
+	check(animation.get_children().all(func(trail): return trail.is_queued_for_deletion()), true, "clean")
 
 
 ## Every setting at its lowest, highest and first value, while cards are about.
@@ -244,9 +238,7 @@ func test_playground_drags_from_any_seat() -> void:
 
 
 func _open_playground() -> Playground:
-	var game: Playground = (
-		load("res://addons/card_3d/examples/playground/playground.tscn").instantiate()
-	)
+	var game: Playground = load("res://addons/card_3d/examples/playground/playground.tscn").instantiate()
 	add_child(game)
 	return game
 
@@ -370,9 +362,7 @@ func test_battle_effects() -> void:
 	check(_drag(game, game.hand, 0, game.lane), false, "a spell on the board")
 	check(_drag(game, game.hand, 0, game.ghost), true, "fireball")
 	check(game.ghost.health, Cards.ALL.ghost.health - 4, "fireball damage")
-	check(
-		game.hand.get_cards().any(func(c): return c.kind == "fireball"), false, "the spell is gone"
-	)
+	check(game.hand.get_cards().any(func(c): return c.kind == "fireball"), false, "the spell is gone")
 	check(_drag(game, game.hand, 0, game.lane), true, "play a dragon")
 	check(game.ghost.health, Cards.ALL.ghost.health - 6, "dragon damage")
 	check(wisp.is_queued_for_deletion(), true, "the dragon killed the wisp")
@@ -466,11 +456,7 @@ func _check_online(game: Online) -> void:
 	check(mine, expected, "my hand")
 	check(game.other_hand.get_card_count(), game.server.hands[1].size(), "the other hand")
 	check(game.deck.get_card_count(), game.server.deck.size(), "deck")
-	check(
-		game.discard.get_cards().map(func(card): return card.id),
-		Array(game.server.discard),
-		"discard"
-	)
+	check(game.discard.get_cards().map(func(card): return card.id), Array(game.server.discard), "discard")
 	for card in game.other_hand.get_cards() + game.deck.get_cards():
 		check(card.id, -1, "cards I may not know")
 
@@ -528,9 +514,7 @@ func _play_one(game: Battle, has_plan: bool) -> bool:
 
 func _open_solitaire(game_seed: int) -> Solitaire:
 	seed(game_seed)
-	var game: Solitaire = (
-		load("res://addons/card_3d/examples/solitaire/solitaire.tscn").instantiate()
-	)
+	var game: Solitaire = load("res://addons/card_3d/examples/solitaire/solitaire.tscn").instantiate()
 	add_child(game)
 	return game
 

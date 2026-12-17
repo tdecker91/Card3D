@@ -161,9 +161,7 @@ func lunge(at: Vector3, time: float) -> void:
 	tween.tween_property(_body, "position", Vector3.ZERO, time * 0.6).set_ease(Tween.EASE_OUT)
 
 
-func _add_quad(
-	material: Material, angle: float, height: float, quad_size: Vector2 = size
-) -> MeshInstance3D:
+func _add_quad(material: Material, angle: float, height: float, quad_size: Vector2 = size) -> MeshInstance3D:
 	var mesh := QuadMesh.new()
 	mesh.size = quad_size
 	mesh.material = material

@@ -5,11 +5,7 @@ const PlayingCard := preload("res://addons/card_3d/examples/playing_card.gd")
 
 
 func can_accept(move: CardMove) -> bool:
-	return (
-		move.from_zone != move.to_zone
-		and move.cards.size() == 1
-		and fits(move.cards[0], move.to_zone)
-	)
+	return move.from_zone != move.to_zone and move.cards.size() == 1 and fits(move.cards[0], move.to_zone)
 
 
 func fits(card: PlayingCard, foundation: CardZone3D) -> bool:
