@@ -1,6 +1,0 @@
-[gd_resource type="StandardMaterial3D" format=3 uid="uid://ibohlrnydjsa"]
-
-[ext_resource type="Texture2D" uid="uid://fowqs0ta343r" path="res://addons/card_3d/examples/battle/assets/spider-card.svg" id="1_tva5x"]
-
-[resource]
-albedo_texture = ExtResource("1_tva5x")

@@ -15,10 +15,17 @@ We use `gdlint` to help maintain code quality and consistency.
 
 See [gdtoolkit](https://github.com/Scony/gdtoolkit) for installation and usage instructions.
 
-To lint all `.gd` files:
+To lint and check formatting:
 
 ```bash
-gdlint $(find . -name "*.gd")
+gdlint addons tests
+gdformat --check --line-length 120 addons tests
+```
+
+To run the tests (Godot 4.5 or later):
+
+```bash
+godot --headless --path . --script res://tests/run_tests.gd
 ```
 
 
